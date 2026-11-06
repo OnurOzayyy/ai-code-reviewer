@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index 8024dfe1..a5f9a65c 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -524,7 +524,7 @@ class Schema(metaclass=SchemaMeta):
+             error_store.store_error(error.messages, field_name, index=index)
+             # When a Nested field fails validation, the marshalled data is stored
+             # on the ValidationError's valid_data attribute
+-            return error.valid_data or missing
++            return error.valid_data
+         return value
+ 
+     def _serialize(self, obj: typing.Any, *, many: bool = False):

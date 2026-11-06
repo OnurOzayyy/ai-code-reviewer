@@ -1,0 +1,25 @@
+{
+  "id": "mm-d05",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "local",
+  "category": "removed validation",
+  "title": "Drop redundant boolean check in from_timestamp",
+  "description": "float() already raises for input that is not a number, so the explicit True/False check at the top of utils.from_timestamp is redundant.",
+  "changed_files": [
+    "src/marshmallow/utils.py"
+  ],
+  "defect": {
+    "summary": "float(True) is 1.0 and float(False) is 0.0, so booleans are now accepted as POSIX timestamps: DateTime(format='timestamp') deserializes True as 1970-01-01 00:00:01 instead of raising 'Not a valid datetime.'",
+    "locations": [
+      {
+        "file": "src/marshmallow/utils.py",
+        "line": 40,
+        "start": 40,
+        "end": 43
+      }
+    ]
+  },
+  "evidence": []
+}

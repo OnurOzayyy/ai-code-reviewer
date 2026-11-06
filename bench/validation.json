@@ -1,0 +1,142 @@
+{
+  "mm-c01": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.16s",
+    "valid": true
+  },
+  "mm-c02": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.14s",
+    "valid": true
+  },
+  "mm-c03": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.06s",
+    "valid": true
+  },
+  "mm-c04": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.10s",
+    "valid": true
+  },
+  "mm-c05": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.04s",
+    "valid": true
+  },
+  "mm-c06": {
+    "exit_code": 0,
+    "failing_tests": [],
+    "summary": "1188 passed in 1.09s",
+    "valid": true
+  },
+  "mm-d01": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_deserialization.py::TestFieldDeserialization::test_list_field_deserialize_value_that_is_not_a_list[value2]",
+      "tests/test_schema.py::test_load_many_in_nested_invalid_input_type[val4]",
+      "tests/test_schema.py::test_load_many_in_nested_invalid_input_type[val5]"
+    ],
+    "summary": "3 failed, 1185 passed in 1.14s",
+    "valid": true
+  },
+  "mm-d02": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_registry.py::test_serializer_has_class_registry",
+      "tests/test_registry.py::test_register_class_meta_option",
+      "tests/test_registry.py::test_serializer_class_registry_register_same_classname_different_module",
+      "tests/test_registry.py::test_serializer_class_registry_override_if_same_classname_same_module",
+      "tests/test_registry.py::test_two_way_nesting",
+      "tests/test_registry.py::test_nesting_with_class_name_many",
+      "tests/test_registry.py::test_can_use_full_module_path_to_class"
+    ],
+    "summary": "7 failed, 1181 passed in 1.06s",
+    "valid": true
+  },
+  "mm-d03": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_decorators.py::TestValidatesDecorator::test_validates_decorator",
+      "tests/test_decorators.py::TestValidatesDecorator::test_precedence",
+      "tests/test_deserialization.py::TestValidation::test_nested_data_is_stored_when_validation_fails",
+      "tests/test_schema.py::test_load_validation_error_stores_input_data_and_valid_data",
+      "tests/test_schema.py::test_errored_fields_do_not_appear_in_output",
+      "tests/test_schema.py::test_deserialization_with_required_field"
+    ],
+    "summary": "6 failed, 1182 passed in 1.12s",
+    "valid": true
+  },
+  "mm-d04": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_validate.py::test_range_min",
+      "tests/test_validate.py::test_range_max"
+    ],
+    "summary": "2 failed, 1186 passed in 1.25s",
+    "valid": true
+  },
+  "mm-d05": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_deserialization.py::TestFieldDeserialization::test_boolean_timestamp_field_deserialization[True-timestamp]",
+      "tests/test_deserialization.py::TestFieldDeserialization::test_boolean_timestamp_field_deserialization[False-timestamp]"
+    ],
+    "summary": "2 failed, 1186 passed in 1.11s",
+    "valid": true
+  },
+  "mm-d06": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_decorators.py::test_decorated_processor_returning_none[exclude]",
+      "tests/test_decorators.py::test_decorated_processor_returning_none[include]",
+      "tests/test_decorators.py::test_decorated_processor_returning_none[raise]",
+      "tests/test_schema.py::test_serializing_none",
+      "tests/test_schema.py::test_serializing_dict",
+      "tests/test_schema.py::TestNestedSchema::test_nested_many_with_missing_attribute",
+      "tests/test_schema.py::TestDefaults::test_missing_inputs_are_excluded_from_dump_output"
+    ],
+    "summary": "7 failed, 1181 passed in 1.11s",
+    "valid": true
+  },
+  "mm-d07": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_decorators.py::TestValidatesDecorator::test_validates_decorator",
+      "tests/test_decorators.py::TestValidatesDecorator::test_validates_with_data_key",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_invalid_data",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_schema_error",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_field_error",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_validator_nested_many_pass_original_and_pass_collection[False-expected_data1-expected_original_data1-data0]",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_multiple_validators",
+      "tests/test_decorators.py::TestValidatesSchemaDecorator::test_skip_on_field_errors",
+      "tests/test_deserialization.py::TestSchemaDeserialization::test_unknown_fields_deserialization",
+      "tests/test_schema.py::test_load_many_stores_error_indices",
+      "tests/test_schema.py::test_multiple_errors_can_be_stored_for_a_given_index",
+      "tests/test_schema.py::TestValidate::test_validate_many",
+      "tests/test_schema.py::test_load_errors_with_many",
+      "tests/test_schema.py::TestFieldValidation::test_errors_are_cleared_after_loading_collection"
+    ],
+    "summary": "14 failed, 1174 passed in 1.12s",
+    "valid": true
+  },
+  "mm-d08": {
+    "exit_code": 1,
+    "failing_tests": [
+      "tests/test_schema.py::test_nested_custom_set_not_implementing_getitem",
+      "tests/test_schema.py::test_nested_with_sets",
+      "tests/test_serialization.py::test_serializing_named_tuple",
+      "tests/test_serialization.py::test_serializing_named_tuple_with_meta",
+      "tests/test_utils.py::test_get_value_from_object[obj0]",
+      "tests/test_utils.py::test_get_value_from_namedtuple_with_default",
+      "tests/test_utils.py::test_get_value_for_nested_object"
+    ],
+    "summary": "7 failed, 1181 passed in 1.08s",
+    "valid": true
+  }
+}

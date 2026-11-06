@@ -1,0 +1,17 @@
+diff --git a/src/marshmallow/class_registry.py b/src/marshmallow/class_registry.py
+index 6c02f9cd..7a429838 100644
+--- a/src/marshmallow/class_registry.py
++++ b/src/marshmallow/class_registry.py
+@@ -94,10 +94,10 @@ def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | Schema
+         ) from error
+     if len(classes) > 1:
+         if all:
+-            return _registry[classname]
++            return classes
+         raise RegistryError(
+             f"Multiple classes with name {classname!r} "
+             "were found. Please use the full, "
+             "module-qualified path."
+         )
+-    return _registry[classname][0]
++    return classes[0]

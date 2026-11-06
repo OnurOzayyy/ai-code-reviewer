@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index bda3c06f..0f7239d2 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -76,7 +76,7 @@ def timestamp_ms(value: dt.datetime) -> float:
+ 
+ def ensure_text_type(val: str | bytes) -> str:
+     if isinstance(val, bytes):
+-        val = val.decode("utf-8")
++        return val.decode("utf-8")
+     return str(val)
+ 
+ 

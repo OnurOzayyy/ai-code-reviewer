@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index bda3c06f..3d483da2 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -124,7 +124,7 @@ def _get_value_for_key(obj, key, default):
+ 
+     try:
+         return obj[key]
+-    except (KeyError, IndexError, TypeError, AttributeError):
++    except (KeyError, IndexError):
+         return getattr(obj, key, default)
+ 
+ 

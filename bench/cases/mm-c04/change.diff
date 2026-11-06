@@ -1,0 +1,18 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index bda3c06f..b9e1b906 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -30,11 +30,9 @@ def is_collection(obj) -> typing.TypeGuard[typing.Iterable]:
+     return is_iterable_but_not_string(obj) and not isinstance(obj, Mapping)
+ 
+ 
+-# https://stackoverflow.com/a/27596917
+ def is_aware(datetime: dt.datetime) -> bool:
+-    return (
+-        datetime.tzinfo is not None and datetime.tzinfo.utcoffset(datetime) is not None
+-    )
++    """Return True if ``datetime`` is timezone-aware."""
++    return datetime.utcoffset() is not None
+ 
+ 
+ def from_timestamp(value: typing.Any) -> dt.datetime:

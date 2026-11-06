@@ -1,0 +1,13 @@
+{
+  "id": "mm-c06",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "clean",
+  "context_needed": "local",
+  "category": "refactor",
+  "title": "from_timestamp_ms: convert in one expression",
+  "description": "Fold the float conversion into the call to from_timestamp. The boolean check stays first.",
+  "changed_files": [
+    "src/marshmallow/utils.py"
+  ]
+}

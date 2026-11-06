@@ -1,0 +1,40 @@
+{
+  "id": "mm-d06",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "cross_file",
+  "category": "sentinel / None confusion",
+  "title": "Field.serialize: let _serialize handle missing values",
+  "description": "Field.serialize returned early when the attribute was missing and there was no dump_default, duplicating the empty-value handling that each field's _serialize already does. Remove the early return so the field type decides.",
+  "changed_files": [
+    "src/marshmallow/fields.py"
+  ],
+  "defect": {
+    "summary": "A missing attribute is now passed to the field's _serialize. Field types handle None, not the missing sentinel: String turns it into the text '<marshmallow.missing>' and numeric fields raise. Schema._serialize only drops values that are `missing`, so absent attributes now appear in dump() output or crash it.",
+    "locations": [
+      {
+        "file": "src/marshmallow/fields.py",
+        "line": 335,
+        "start": 332,
+        "end": 337
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "src/marshmallow/schema.py",
+      "line": 542,
+      "start": 541,
+      "end": 543,
+      "why": "Schema._serialize drops only `missing`"
+    },
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 907,
+      "start": 904,
+      "end": 907,
+      "why": "String._serialize handles None, not missing"
+    }
+  ]
+}

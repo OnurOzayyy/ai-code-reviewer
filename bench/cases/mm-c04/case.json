@@ -1,0 +1,13 @@
+{
+  "id": "mm-c04",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "clean",
+  "context_needed": "local",
+  "category": "refactor",
+  "title": "Simplify is_aware",
+  "description": "datetime.utcoffset() already returns None for naive datetimes and asks tzinfo otherwise, so is_aware can call it directly.",
+  "changed_files": [
+    "src/marshmallow/utils.py"
+  ]
+}

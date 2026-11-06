@@ -1,0 +1,40 @@
+{
+  "id": "mm-d02",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "same_file",
+  "category": "removed behavior other code depends on",
+  "title": "Register schemas under their class name only",
+  "description": "The class registry stored every schema twice: under its class name and under its module-qualified path. Nested fields refer to schemas by class name, so the second entry is redundant. This removes it to keep the registry small.",
+  "changed_files": [
+    "src/marshmallow/class_registry.py"
+  ],
+  "defect": {
+    "summary": "Schemas are no longer registered under their module-qualified path. When two schemas share a class name, get_class raises and tells the user to use the full, module-qualified path, which no longer resolves; Nested('pkg.module.Schema') breaks.",
+    "locations": [
+      {
+        "file": "src/marshmallow/class_registry.py",
+        "line": 54,
+        "start": 48,
+        "end": 56
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "src/marshmallow/class_registry.py",
+      "line": 87,
+      "start": 83,
+      "end": 88,
+      "why": "get_class tells users to use the full path"
+    },
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 605,
+      "start": 603,
+      "end": 606,
+      "why": "Nested resolves string names"
+    }
+  ]
+}

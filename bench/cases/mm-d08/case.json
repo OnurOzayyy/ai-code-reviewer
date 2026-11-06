@@ -1,0 +1,33 @@
+{
+  "id": "mm-d08",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "same_file",
+  "category": "narrowed exception handling",
+  "title": "get_value: stop swallowing TypeError and AttributeError",
+  "description": "_get_value_for_key caught TypeError and AttributeError around obj[key], which can hide real bugs in custom __getitem__ implementations. Narrow the except clause to the lookup errors (KeyError, IndexError).",
+  "changed_files": [
+    "src/marshmallow/utils.py"
+  ],
+  "defect": {
+    "summary": "Objects that support [] but not string keys (namedtuples, tuples, lists) raise TypeError for obj['name']. That used to fall back to getattr; it now propagates, so dumping a namedtuple or similar object with a Schema crashes.",
+    "locations": [
+      {
+        "file": "src/marshmallow/utils.py",
+        "line": 127,
+        "start": 124,
+        "end": 128
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "src/marshmallow/utils.py",
+      "line": 101,
+      "start": 99,
+      "end": 102,
+      "why": "get_value documents the fallback on any exception"
+    }
+  ]
+}

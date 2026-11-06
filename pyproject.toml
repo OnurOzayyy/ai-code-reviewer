@@ -1,0 +1,15 @@
+[project]
+name = "ai-code-reviewer"
+version = "0.1.0"
+description = "Read-only LLM merge-request reviewer: diff-only vs. fixed retrieval vs. agentic retrieval"
+requires-python = ">=3.11"
+# No runtime dependencies: the OpenRouter client is plain urllib, so the
+# quick-start path is `uv run` with nothing to install.
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

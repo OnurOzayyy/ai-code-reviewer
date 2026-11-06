@@ -1,0 +1,33 @@
+{
+  "id": "mm-d03",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "same_file",
+  "category": "sentinel / None confusion",
+  "title": "Simplify the error path in _call_and_store",
+  "description": "ValidationError.valid_data already defaults to None, so the `or missing` fallback in Schema._call_and_store is unnecessary. Return valid_data directly.",
+  "changed_files": [
+    "src/marshmallow/schema.py"
+  ],
+  "defect": {
+    "summary": "For a field that fails validation, _call_and_store now returns None instead of the missing sentinel. Schema._deserialize only skips values that are `missing`, so every invalid field is stored as None in the deserialized data (ValidationError.valid_data).",
+    "locations": [
+      {
+        "file": "src/marshmallow/schema.py",
+        "line": 527,
+        "start": 524,
+        "end": 528
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "src/marshmallow/schema.py",
+      "line": 687,
+      "start": 686,
+      "end": 689,
+      "why": "_deserialize skips only `missing`"
+    }
+  ]
+}

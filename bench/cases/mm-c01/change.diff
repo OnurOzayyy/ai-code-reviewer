@@ -1,0 +1,21 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index bda3c06f..0636c627 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import datetime as dt
+ import inspect
++import operator
+ import typing
+ from collections.abc import Mapping, Sequence
+ 
+@@ -88,7 +89,7 @@ def pluck(dictlist: list[dict[str, typing.Any]], key: str):
+         >>> pluck(dlist, 'id')
+         [1, 2]
+     """
+-    return [d[key] for d in dictlist]
++    return list(map(operator.itemgetter(key), dictlist))
+ 
+ 
+ # Various utilities for pulling keyed values from objects

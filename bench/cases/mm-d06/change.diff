@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index c6e71f70..eeb87c79 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -333,8 +333,6 @@ class Field(typing.Generic[_InternalT]):
+             if value is missing_:
+                 default = self.dump_default
+                 value = default() if callable(default) else default
+-            if value is missing_:
+-                return value
+         else:
+             value = None
+         return self._serialize(value, attr, obj, **kwargs)

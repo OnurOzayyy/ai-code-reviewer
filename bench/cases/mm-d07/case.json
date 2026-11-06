@@ -1,0 +1,33 @@
+{
+  "id": "mm-d07",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "cross_file",
+  "category": "data-shape contract change",
+  "title": "ErrorStore: wrap by index before the field-name check",
+  "description": "Reorder ErrorStore.store_error so the index wrapping happens before the field/schema decision. Small cleanup; no behavior change intended.",
+  "changed_files": [
+    "src/marshmallow/error_store.py"
+  ],
+  "defect": {
+    "summary": "Errors for collections were keyed {index: {field: messages}}; they are now {field: {index: messages}}, and schema-level errors for an item are merged into the top level instead of under '_schema'. Every caller and user that reads errors[index][field] (e.g. load(many=True)) gets the wrong shape.",
+    "locations": [
+      {
+        "file": "src/marshmallow/error_store.py",
+        "line": 23,
+        "start": 21,
+        "end": 26
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "tests/test_schema.py",
+      "line": 385,
+      "start": 383,
+      "end": 385,
+      "why": "errors for many=True are keyed by index first"
+    }
+  ]
+}

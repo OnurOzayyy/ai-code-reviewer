@@ -1,0 +1,41 @@
+{
+  "id": "mm-d01",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "cross_file",
+  "category": "helper contract change breaks callers",
+  "title": "Treat mappings as collections in is_collection",
+  "description": "is_collection() special-cased Mapping and returned False for dicts, even though dicts are iterable collections. This removes the special case (and the now-unused import) and updates the unit test.",
+  "changed_files": [
+    "src/marshmallow/utils.py",
+    "tests/test_utils.py"
+  ],
+  "defect": {
+    "summary": "fields.List and Nested(many=True) use is_collection to reject non-list input. A dict now passes the check, so List deserializes a dict by iterating over its keys instead of raising 'Not a valid list.', and Nested(many=True) accepts a dict.",
+    "locations": [
+      {
+        "file": "src/marshmallow/utils.py",
+        "line": 30,
+        "start": 28,
+        "end": 31
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 781,
+      "start": 780,
+      "end": 783,
+      "why": "List._deserialize rejects non-collections"
+    },
+    {
+      "file": "src/marshmallow/fields.py",
+      "line": 634,
+      "start": 632,
+      "end": 635,
+      "why": "Nested._test_collection"
+    }
+  ]
+}

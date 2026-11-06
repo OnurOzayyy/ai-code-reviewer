@@ -1,0 +1,13 @@
+{
+  "id": "mm-c05",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "clean",
+  "context_needed": "local",
+  "category": "refactor",
+  "title": "ensure_text_type: return the decoded text directly",
+  "description": "bytes.decode already returns str, so return it instead of reassigning and calling str() again.",
+  "changed_files": [
+    "src/marshmallow/utils.py"
+  ]
+}

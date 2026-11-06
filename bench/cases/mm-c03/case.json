@@ -1,0 +1,13 @@
+{
+  "id": "mm-c03",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "clean",
+  "context_needed": "local",
+  "category": "refactor",
+  "title": "Range: compute the comparison words once",
+  "description": "Range.__init__ chose the 'greater than (or equal to)' wording twice; compute min_op and max_op once and reuse them.",
+  "changed_files": [
+    "src/marshmallow/validate.py"
+  ]
+}

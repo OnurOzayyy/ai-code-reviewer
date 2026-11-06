@@ -1,0 +1,13 @@
+{
+  "id": "mm-c02",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "clean",
+  "context_needed": "local",
+  "category": "refactor",
+  "title": "get_class: reuse the looked-up list",
+  "description": "get_class already holds the registry entry in `classes`; use it instead of indexing the registry again.",
+  "changed_files": [
+    "src/marshmallow/class_registry.py"
+  ]
+}

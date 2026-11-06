@@ -1,0 +1,37 @@
+diff --git a/src/marshmallow/utils.py b/src/marshmallow/utils.py
+index bda3c06f..2c10760d 100644
+--- a/src/marshmallow/utils.py
++++ b/src/marshmallow/utils.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ import datetime as dt
+ import inspect
+ import typing
+-from collections.abc import Mapping, Sequence
++from collections.abc import Sequence
+ 
+ from marshmallow.constants import missing
+ 
+@@ -26,8 +26,8 @@ def is_sequence_but_not_string(obj) -> typing.TypeGuard[Sequence]:
+ 
+ 
+ def is_collection(obj) -> typing.TypeGuard[typing.Iterable]:
+-    """Return True if ``obj`` is a collection type, e.g list, tuple, queryset."""
+-    return is_iterable_but_not_string(obj) and not isinstance(obj, Mapping)
++    """Return True if ``obj`` is a collection type, e.g list, tuple, queryset, dict."""
++    return is_iterable_but_not_string(obj)
+ 
+ 
+ # https://stackoverflow.com/a/27596917
+diff --git a/tests/test_utils.py b/tests/test_utils.py
+index 26c12f6a..f490dcdf 100644
+--- a/tests/test_utils.py
++++ b/tests/test_utils.py
+@@ -100,7 +100,7 @@ def test_set_value():
+ def test_is_collection():
+     assert utils.is_collection([1, "foo", {}]) is True
+     assert utils.is_collection(("foo", 2.3)) is True
+-    assert utils.is_collection({"foo": "bar"}) is False
++    assert utils.is_collection({"foo": "bar"}) is True
+ 
+ 
+ @pytest.mark.parametrize(

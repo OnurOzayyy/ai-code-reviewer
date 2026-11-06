@@ -1,0 +1,25 @@
+{
+  "id": "mm-d04",
+  "repo": "marshmallow",
+  "commit": "c7b559a1fa3aba57ca6dba0ab336841c5038a782",
+  "kind": "defect",
+  "context_needed": "local",
+  "category": "logic error in refactor",
+  "title": "Range: move bound checks into helper methods",
+  "description": "Readability refactor of validate.Range.__call__: the inclusive/exclusive comparisons move into _below_min and _above_max. No behavior change intended.",
+  "changed_files": [
+    "src/marshmallow/validate.py"
+  ],
+  "defect": {
+    "summary": "_above_max swaps the inclusive and exclusive comparisons: with the default max_inclusive=True a value equal to max is rejected, and with max_inclusive=False it is accepted.",
+    "locations": [
+      {
+        "file": "src/marshmallow/validate.py",
+        "line": 372,
+        "start": 369,
+        "end": 373
+      }
+    ]
+  },
+  "evidence": []
+}
