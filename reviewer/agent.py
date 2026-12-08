@@ -14,7 +14,10 @@ how the context is chosen, not in how much of it there is. With masking (config
 ``b2``), the oldest ``read_file`` results are replaced by a one-line note when the next
 result would not fit, so the agent can keep exploring (observation masking, as in
 Lindenbauer et al., 2025). Without masking (``b2-nomask``), a result that does not fit
-is truncated, and the agent must answer once the budget is full.
+is truncated, and the agent must answer once the budget is full. ``b2-explore`` is
+``b2`` with a minimum number of successful tool calls before the agent may answer: an
+earlier answer gets a reminder instead of being accepted, and after ``max_repairs``
+reminders the answer is accepted and the review is marked ``answered_early``.
 
 Every file span the agent reads is recorded in ``context_spans``, so the grader's
 "evidence in context" check (RQ3: retrieval miss or reasoning miss) applies to B2 too.
@@ -41,6 +44,7 @@ class AgentConfig:
     max_list_entries: int = 200
     max_repairs: int = 2  # consecutive unusable replies before the review fails
     min_room_tokens: int = 200  # with less budget than this left, the agent must answer
+    min_tool_calls: int = 0  # b2-explore: successful tool calls required before the agent may answer
 
 
 class ToolError(ValueError):
@@ -202,12 +206,13 @@ def run_agent(inp, lm, result, trace, *, sample: int = 0, cfg: AgentConfig | Non
     tools = RepoTools(inp.repo, cfg)
     system = prompts.SYSTEM + "\n\n" + prompts.agent_instructions(
         max_steps=cfg.max_steps, budget_tokens=cfg.budget_tokens, mask=cfg.mask,
-        max_read_lines=cfg.max_read_lines, max_search_hits=cfg.max_search_hits)
+        max_read_lines=cfg.max_read_lines, max_search_hits=cfg.max_search_hits, min_tool_calls=cfg.min_tool_calls)
     user = prompts.user_prompt(title=inp.title, description=inp.description, diff=inp.diff, rules=inp.rules,
                                context=None, closing=prompts.AGENT_CLOSING)
     turns: list[tuple[str, object]] = []  # (assistant reply, _Observation or a plain-text note)
     observations: list[_Observation] = []
     steps = repairs = 0
+    explored = nudges = 0  # successful tool calls; reminders sent for answering too early
     forced = ""  # why the agent must answer now: "step_limit" or "budget"
 
     def visible() -> int:
@@ -240,11 +245,19 @@ def run_agent(inp, lm, result, trace, *, sample: int = 0, cfg: AgentConfig | Non
         kind, a, b, thought = _classify(completion.text)
         if kind == "final":
             try:
-                result.findings = parse_findings(completion.text)
-                result.stop_reason = forced or "answered"
-                break
+                findings = parse_findings(completion.text)
             except ParseError as exc:
                 error = str(exc)
+            else:
+                early = explored < cfg.min_tool_calls and not forced
+                if early and nudges < cfg.max_repairs:
+                    nudges += 1
+                    trace.log("early_answer", explored=explored, required=cfg.min_tool_calls)
+                    turns.append((completion.text, prompts.AGENT_EXPLORE.format(done=explored, need=cfg.min_tool_calls)))
+                    continue
+                result.findings = findings
+                result.stop_reason = forced or ("answered_early" if early else "answered")
+                break
         elif kind == "tool" and forced:
             error = "no tool calls are left"
         elif kind == "tool":
@@ -272,6 +285,8 @@ def run_agent(inp, lm, result, trace, *, sample: int = 0, cfg: AgentConfig | Non
                 obs.tokens = approx_tokens(obs.text)
                 meta["truncated"] = True
             observations.append(obs)
+            if error_text is None:
+                explored += 1
             if "file" in meta:
                 result.context_spans.append({"file": meta["file"], "start": meta["start"], "end": meta["end"],
                                              "reason": f"read_file:step{steps}"})
@@ -285,6 +300,8 @@ def run_agent(inp, lm, result, trace, *, sample: int = 0, cfg: AgentConfig | Non
             obs.status = f"Context in view: {visible():,} of {cfg.budget_tokens:,} tokens. Tool calls left: {cfg.max_steps - steps}."
             if forced:
                 obs.status += " You cannot call more tools: reply now with the findings JSON object."
+            elif explored < cfg.min_tool_calls:
+                obs.status += f" Make at least {cfg.min_tool_calls - explored} more successful tool call(s) before you answer."
             trace.log("tool_call", step=steps, tool=a, args=b, thought=thought, observation=obs.text,
                       tokens=obs.tokens, error=error_text, visible_tokens=visible(), forced=forced or None)
             turns.append((completion.text, obs))

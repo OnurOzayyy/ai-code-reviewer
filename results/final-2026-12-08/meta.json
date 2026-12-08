@@ -1,0 +1,30 @@
+{
+  "model": "openai/gpt-6-luna",
+  "reasoning_effort": "low",
+  "json_mode": true,
+  "configs": [
+    "b0",
+    "b1",
+    "b2",
+    "b2-nomask",
+    "b2-explore"
+  ],
+  "seeds": 3,
+  "cases": [
+    "mm-c01",
+    "mm-c02",
+    "mm-c03",
+    "mm-c04",
+    "mm-c05",
+    "mm-c06",
+    "mm-d01",
+    "mm-d02",
+    "mm-d03",
+    "mm-d04",
+    "mm-d05",
+    "mm-d06",
+    "mm-d07",
+    "mm-d08"
+  ],
+  "started": "2026-12-08T15:54:30"
+}

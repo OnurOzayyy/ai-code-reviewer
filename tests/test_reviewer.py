@@ -221,6 +221,28 @@ class AgentTests(unittest.TestCase):
         self.assertIn("error: that path is outside", lm.calls[1][-1]["content"])
         self.assertEqual(res.context_spans, [])
 
+    def test_explore_requires_tool_calls(self):
+        bad = tool("read_file", path="../../etc/passwd")  # a failed call does not count
+        replies = [self.FINAL, bad, tool("search_code", pattern="helper"), tool("read_file", path="app.py"),
+                   tool("read_file", path="lib.py"), self.FINAL]
+        res, lm, events = self.run_b2(replies, config="b2-explore")
+        self.assertEqual((res.steps, res.model_calls, res.stop_reason, res.parse_failures), (4, 6, "answered", 0))
+        self.assertIn("at least 3 successful tool calls", lm.calls[0][0]["content"])
+        self.assertIn("You have made 0 of the 3", lm.calls[1][-1]["content"])
+        self.assertIn("Make at least 3 more", lm.calls[2][-1]["content"])
+        self.assertNotIn("more successful tool call", lm.calls[5][-1]["content"])
+        self.assertEqual([e["event"] for e in events].count("early_answer"), 1)
+        self.assertEqual(len(res.findings), 1)
+
+    def test_explore_accepts_after_repeated_early_answers(self):
+        res, lm, _ = self.run_b2([self.FINAL] * 3, config="b2-explore")
+        self.assertEqual((res.steps, res.model_calls, res.stop_reason), (0, 3, "answered_early"))
+        self.assertEqual(len(res.findings), 1)
+        # Plain b2 accepts the first answer and its prompt has no minimum.
+        res, lm, _ = self.run_b2([self.FINAL])
+        self.assertEqual((res.model_calls, res.stop_reason), (1, "answered"))
+        self.assertNotIn("successful tool calls", lm.calls[0][0]["content"])
+
     def test_masking_keeps_the_budget(self):
         big, app = tool("read_file", path="big.py"), tool("read_file", path="app.py")  # ~830 and ~36 tokens
         res, lm, events = self.run_b2([big, app, self.FINAL], budget_tokens=850, min_room_tokens=50)

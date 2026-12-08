@@ -129,6 +129,7 @@ def summarize(rows: list[dict], cases: dict[str, dict], *, verified_only: bool =
                 per_seed["stopped_at_limit"].append(
                     sum(1 for r in rs if r.get("stop_reason") in ("step_limit", "budget")) / len(rs))
                 per_seed["read_tokens"].append(statistics.mean(r.get("read_tokens", 0) for r in rs))
+                per_seed["answered_early"].append(sum(1 for r in rs if r.get("stop_reason") == "answered_early") / len(rs))
         all_seeds = [all(v) for v in detected_by_case.values()]
         summary[cfg] = {
             "seeds": len(seeds),
@@ -178,6 +179,8 @@ def render(summary: dict, cases: dict[str, dict], rows: list[dict], meta: dict) 
         row("Model calls per review (B2)", "model_calls", pct=False)
         row("Stopped by a step or budget limit (B2)", "stopped_at_limit")
         row("Tool output read per review, tokens (B2)", "read_tokens", pct=False)
+    if "b2-explore" in cfgs:
+        row("Answered before the required tool calls (B2-explore)", "answered_early")
     row("Input tokens per review", "input_tokens", pct=False)
     row("Output tokens per review", "output_tokens", pct=False)
     lines.append("| Cost per review (USD) | " + " | ".join(

@@ -16,6 +16,7 @@ Every finding is then checked by code, not by the model (CRITIC-style): does the
 
 - `b2` masks the oldest `read_file` results with a one-line note, so the agent can keep exploring.
 - `b2-nomask` is the ablation: it truncates the result that does not fit, and the agent must answer.
+- `b2-explore` is `b2` with a minimum of 3 successful tool calls before the agent may answer: read the change, search for its callers, read one. In the full run, `b2` answered without any tool call in about half of its reviews, so this variant tests whether exploring more closes the gap with B1. An earlier answer gets a reminder; after two reminders it is accepted and counted as answered early.
 
 Every file span the agent reads is recorded, so the evidence-in-context check (RQ3) works for B2 as it does for B1.
 
@@ -41,12 +42,12 @@ uv run python -m reviewer --repo path/to/checkout --diff change.diff --config b1
 ## Reproduce the evaluation
 
 ```sh
-uv run python -m evaluation.run --configs b0,b1,b2,b2-nomask --seeds 3   # 14 cases x 4 configs x 3 seeds = 168 reviews
+uv run python -m evaluation.run --configs b0,b1,b2,b2-nomask,b2-explore --seeds 3   # 14 cases x 5 configs x 3 seeds = 210 reviews
 uv run python -m evaluation.grade runs/<run_id>               # writes report.md and metrics.json in the run folder
 uv run python -m evaluation.grade runs/<run_id> --verified-only   # drop findings that fail the citation check
 ```
 
-The midpoint run (84 reviews, about $0.02) is in `results/midpoint-2026-11-06/`: `report.md` has the tables, `metrics.json` the numbers, `meta.json` the settings. A rerun samples the model again, so expect small differences.
+The final run (210 reviews: 5 configurations x 14 cases x 3 seeds) is in `results/final-2026-12-08/`: `report.md` has the tables, `metrics.json` the numbers, `meta.json` the settings and `results.jsonl` one row per review (findings, tool calls, context spans), so `uv run python -m evaluation.grade results/final-2026-12-08` regrades it without calling the model. Its B0 and B1 rows are the midpoint run's replies, replayed from the cache. The midpoint run (84 reviews, about $0.02) is in `results/midpoint-2026-11-06/`. A rerun samples the model again, so expect small differences.
 
 Replies are cached in `.cache/lm/`, so re-running an unchanged experiment costs nothing; `--seeds` gives independent samples. Every paid call is logged to `.cache/ledger.jsonl`, and `REVIEWER_BUDGET_USD` stops new calls at a cap. Each review also writes a JSONL trace (prompt, reply, tokens, cost, retrieved spans, findings) to `runs/<run_id>/traces/`. The model is `openai/gpt-6-luna` unless `REVIEWER_MODEL` or `--model` says otherwise.
 
@@ -68,7 +69,7 @@ A finding detects a defect when it cites the defect's file and a line within 3 l
 | Unmatched findings | findings on defect cases that hit nothing labeled (noise) |
 | Invalid citations | findings whose file, line or quoted evidence does not check out |
 | Evidence in context | B1: share of defect cases whose labeled evidence span was retrieved; B2: share whose evidence span the agent read with `read_file` (separates retrieval misses from reasoning misses, RQ3) |
-| Tool calls, stops at a limit | B2: tool calls per review, and the share of reviews that ended at the step or context budget instead of answering on their own |
+| Tool calls, stops at a limit | B2: tool calls per review, and the share of reviews that ended at the step or context budget instead of answering on their own; for `b2-explore`, also the share that answered before the required tool calls |
 | Tokens, cost, latency | per review |
 
 ## Layout

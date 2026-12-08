@@ -3,7 +3,8 @@
 All configurations use the same model, system prompt, rules and output
 contract; only the repository context differs. B2 runs a read-only tool loop
 (reviewer.agent): ``b2`` masks old file reads when its context budget is full,
-and ``b2-nomask`` is the ablation without masking. Every step is written to a
+``b2-nomask`` is the ablation without masking, and ``b2-explore`` must make a few
+tool calls before it may answer. Every step is written to a
 local JSONL trace (an event log), which never leaves the machine.
 """
 
@@ -20,7 +21,8 @@ from reviewer.findings import Finding, ParseError, parse_findings
 from reviewer.retrieval import RetrievalConfig, approx_tokens, retrieve_context
 from reviewer.verify import verify_all
 
-CONFIGS = ("b0", "b1", "b2", "b2-nomask")
+CONFIGS = ("b0", "b1", "b2", "b2-nomask", "b2-explore")
+EXPLORE_MIN_TOOL_CALLS = 3  # b2-explore: read the change, search its callers, read one
 
 
 @dataclass
@@ -95,6 +97,8 @@ def review(
         cfg = agent or AgentConfig()
         if config == "b2-nomask":
             cfg = replace(cfg, mask=False)
+        elif config == "b2-explore" and not cfg.min_tool_calls:
+            cfg = replace(cfg, min_tool_calls=EXPLORE_MIN_TOOL_CALLS)
         trace.log("agent_config", **cfg.__dict__)
         run_agent(inp, lm, result, trace, sample=sample, cfg=cfg)
         return _finish(inp, result, trace, start)
