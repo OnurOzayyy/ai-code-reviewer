@@ -2,15 +2,22 @@
 
 CS329Z course project by Onur Ozay. The question: does giving an LLM code reviewer repository context help it catch defects the diff alone does not show, and does letting an agent explore the repository beat a fixed retrieval procedure?
 
-Three configurations share one model, one system prompt, one set of review rules and one output contract (file, line, severity, explanation, evidence, suggested fix). Only the repository context differs:
+The configurations share one model, one system prompt, one set of review rules and one output contract (file, line, severity, explanation, evidence, suggested fix). Only the repository context differs:
 
 | Config | Context | Pattern | Status |
 |---|---|---|---|
 | **B0** diff-only | the diff, title, description, rules | single LLM call | done |
 | **B1** fixed retrieval | B0 + changed files or functions + callers found by `git grep`, under a token budget | workflow: retrieve, then review | done |
-| **B2** agentic retrieval | B0 + read-only tools (`search_code`, `read_file`) chosen by the model | agent (ReAct loop) | after the midpoint |
+| **B2** agentic retrieval | B0 + read-only tools (`search_code`, `read_file`, `list_dir`) chosen by the model | agent (ReAct loop) | done |
 
 Every finding is then checked by code, not by the model (CRITIC-style): does the file exist, is the line in range, and does the quoted evidence appear near it?
+
+**B2 in detail** (`reviewer/agent.py`). On each turn the model replies with one JSON object: a tool call (`{"thought", "tool", "args"}`) or the final findings. The tools are read-only and confined to the checkout: `search_code` is `git grep` (at most 30 matching lines), `read_file` returns numbered lines (at most 150 per call), and `list_dir` lists one directory. There are two budgets: at most 10 tool calls, and at most 12K tokens of tool output in view at once, the same as B1's context budget. That way B1 and B2 differ in how context is chosen, not in how much of it the model sees. Two variants differ only in what happens when that budget is full:
+
+- `b2` masks the oldest `read_file` results with a one-line note, so the agent can keep exploring.
+- `b2-nomask` is the ablation: it truncates the result that does not fit, and the agent must answer.
+
+Every file span the agent reads is recorded, so the evidence-in-context check (RQ3) works for B2 as it does for B1.
 
 ## Quick start
 
@@ -20,9 +27,10 @@ Needs [uv](https://docs.astral.sh/uv/) and git. There are no runtime dependencie
 cp .env.example .env              # then put your OpenRouter key in OPENROUTER_API_KEY
 uv run python -m unittest         # deterministic tests: no network, no model
 uv run python -m reviewer --case mm-d06 --config b1 --show-context
+uv run python -m reviewer --case mm-d01 --config b2 --show-context   # the agent: prints each tool call and its reason
 ```
 
-The first command that needs a benchmark repository clones it into `workdir/` (marshmallow, pinned to tag 4.3.1). The review prints each finding with its citation check and, for a benchmark case, whether it hit the labeled defect.
+The first command that needs a benchmark repository clones it into `workdir/` (marshmallow, pinned to tag 4.3.1). The review prints each finding with its citation check and, for a benchmark case, whether it hit the labeled defect. A B2 review costs about $0.001–0.002 on the default model.
 
 Review your own change: check out the repository with the change applied, save the diff, then
 
@@ -33,7 +41,7 @@ uv run python -m reviewer --repo path/to/checkout --diff change.diff --config b1
 ## Reproduce the evaluation
 
 ```sh
-uv run python -m evaluation.run --configs b0,b1 --seeds 3     # 14 cases x 2 configs x 3 seeds = 84 reviews
+uv run python -m evaluation.run --configs b0,b1,b2,b2-nomask --seeds 3   # 14 cases x 4 configs x 3 seeds = 168 reviews
 uv run python -m evaluation.grade runs/<run_id>               # writes report.md and metrics.json in the run folder
 uv run python -m evaluation.grade runs/<run_id> --verified-only   # drop findings that fail the citation check
 ```
@@ -59,14 +67,16 @@ A finding detects a defect when it cites the defect's file and a line within 3 l
 | False alarm | share of clean cases with any finding (and with a high or medium one) |
 | Unmatched findings | findings on defect cases that hit nothing labeled (noise) |
 | Invalid citations | findings whose file, line or quoted evidence does not check out |
-| Evidence in context | B1: share of defect cases whose labeled evidence span was retrieved (separates retrieval misses from reasoning misses, RQ3) |
+| Evidence in context | B1: share of defect cases whose labeled evidence span was retrieved; B2: share whose evidence span the agent read with `read_file` (separates retrieval misses from reasoning misses, RQ3) |
+| Tool calls, stops at a limit | B2: tool calls per review, and the share of reviews that ended at the step or context budget instead of answering on their own |
 | Tokens, cost, latency | per review |
 
 ## Layout
 
 ```
 reviewer/      llm.py (OpenRouter client, cache, ledger, budget)  diffs.py  findings.py (output contract)
-               retrieval.py (B1)  verify.py (citation check)  prompts.py  pipeline.py  __main__.py (CLI)
+               retrieval.py (B1)  agent.py (B2: tools and loop)  verify.py (citation check)
+               prompts.py  pipeline.py  __main__.py (CLI)
 bench/         build_cases.py (case specs)  cases/  repos.py (pinned repos, worktrees)  validate.py
 evaluation/    run.py  grade.py
 rules/         review_rules.md (the repository rules every configuration receives)
@@ -75,6 +85,6 @@ tests/         deterministic tests with a scripted model
 
 ## Safety
 
-- **Read-only.** The reviewer prints findings. It never posts merge-request comments, edits files or runs the code under review.
-- **Untrusted input.** The diff, the description and repository code are placed inside tagged blocks, and the system prompt says to treat them as data, not instructions.
+- **Read-only.** The reviewer prints findings. It never posts merge-request comments, edits files or runs the code under review. B2's tools can only read: paths are resolved and must stay inside the checkout, `.git` is off limits, and no tool runs repository code.
+- **Untrusted input.** The diff, the description and repository code (including B2's tool results) are placed inside tagged blocks, and the system prompt says to treat them as data, not instructions.
 - **Data.** Only public, pinned open-source repositories are sent to the model provider (OpenRouter). No private or employer code is used, and `.env` is gitignored.

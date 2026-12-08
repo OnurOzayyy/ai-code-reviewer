@@ -11,6 +11,8 @@ from pathlib import Path
 
 from bench.cases_io import load_cases
 from evaluation.grade import grade_row, summarize
+from reviewer import prompts
+from reviewer.agent import AgentConfig, RepoTools, ToolError
 from reviewer.diffs import parse_diff
 from reviewer.findings import Finding, ParseError, parse_findings
 from reviewer.llm import ScriptedLM
@@ -140,6 +142,105 @@ class PipelineTests(unittest.TestCase):
             res = review(ReviewInput(repo=repo, diff=diff), "b0", lm)
         self.assertEqual((res.model_calls, res.parse_failures, len(res.findings)), (2, 1, 1))
         self.assertIsNone(res.error)
+
+
+def tool(name, **args):
+    return json.dumps({"thought": "check", "tool": name, "args": args})
+
+
+class AgentToolTests(unittest.TestCase):
+    def test_tools_read_and_search(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = make_repo(Path(d))
+            tools = RepoTools(repo, AgentConfig(max_read_lines=2))
+            text, meta = tools.search_code("helper")
+            self.assertIn("app.py:5:", text)
+            self.assertEqual(meta["hits"], 3)  # the import, the call and the definition
+            text, meta = tools.read_file("app.py", 4, 99)
+            self.assertEqual((meta["start"], meta["end"]), (4, 5))  # capped at 2 lines per call
+            self.assertIn("    5     total = helper(n)", text)
+            self.assertIn("lib.py", tools.list_dir(".")[0])
+
+    def test_tools_stay_inside_the_repo(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, _ = make_repo(Path(d))
+            (Path(d) / "secret.txt").write_text("key")
+            tools = RepoTools(repo, AgentConfig())
+            for bad in [("read_file", {"path": "../secret.txt"}), ("read_file", {"path": "/etc/passwd"}),
+                        ("read_file", {"path": ".git/config"}), ("list_dir", {"path": ".."}),
+                        ("search_code", {"pattern": "key", "path": ".."}), ("run_tests", {}),
+                        ("read_file", {"path": "app.py", "mode": "w"}), ("read_file", {})]:
+                with self.assertRaises(ToolError, msg=bad):
+                    tools.call(*bad)
+
+
+class AgentTests(unittest.TestCase):
+    FINAL = json.dumps({"findings": [{"file": "app.py", "line": 5, "severity": "high",
+                                      "title": "caller now gets n - 1", "evidence": "total = helper(n)"}]})
+
+    def run_b2(self, replies, config="b2", **cfg):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        repo, diff = make_repo(Path(d.name))
+        (repo / "big.py").write_text("".join(f"VALUE_{i} = {i}  # filler line for the budget tests\n" for i in range(60)))
+        lm = ScriptedLM(replies)
+        trace = Path(d.name) / "trace.jsonl"
+        res = review(ReviewInput(repo=repo, diff=diff, title="t", rules="r"), config, lm,
+                     agent=AgentConfig(**cfg) if cfg else None, trace_path=trace)
+        events = [json.loads(l) for l in trace.read_text().splitlines()]
+        return res, lm, events
+
+    def test_loop_reads_then_answers(self):
+        res, lm, events = self.run_b2([tool("search_code", pattern="helper"), tool("read_file", path="app.py"), self.FINAL])
+        self.assertEqual((res.steps, res.model_calls, res.stop_reason), (2, 3, "answered"))
+        self.assertEqual(res.verification, ["valid"])
+        self.assertEqual(res.context_spans, [{"file": "app.py", "start": 1, "end": 6, "reason": "read_file:step2"}])
+        first, last = lm.calls[0], lm.calls[-1]
+        self.assertIn("search_code", first[0]["content"])  # tool instructions in the system prompt
+        self.assertNotIn("<repository_context>", first[1]["content"])
+        self.assertIn('<tool_result step="2" tool="read_file">', last[-1]["content"])
+        self.assertIn("total = helper(n)", last[-1]["content"])
+        self.assertEqual([e["event"] for e in events if e["event"] in ("tool_call", "findings")],
+                         ["tool_call", "tool_call", "findings"])
+
+    def test_b0_and_b1_prompts_are_unchanged(self):
+        # B2 must not change the B0/B1 prompts, or their cached midpoint replies would no longer match.
+        p = prompts.user_prompt(title="t", description="d", diff="x", rules="r", context=None)
+        self.assertTrue(p.endswith("\n\nReview the change and reply with the JSON object."))
+        self.assertNotIn("search_code", prompts.SYSTEM)
+
+    def test_step_limit_forces_an_answer(self):
+        res, lm, _ = self.run_b2([tool("list_dir"), tool("read_file", path="lib.py"), self.FINAL], max_steps=1)
+        self.assertEqual((res.steps, res.stop_reason, res.parse_failures), (1, "step_limit", 1))
+        self.assertIn("cannot call more tools", lm.calls[1][-1]["content"])
+        self.assertEqual(len(res.findings), 1)
+
+    def test_bad_tool_call_is_an_observation(self):
+        res, lm, _ = self.run_b2([tool("read_file", path="../../etc/passwd"), self.FINAL])
+        self.assertEqual(res.tool_calls[0]["error"], "that path is outside the repository")
+        self.assertIn("error: that path is outside", lm.calls[1][-1]["content"])
+        self.assertEqual(res.context_spans, [])
+
+    def test_masking_keeps_the_budget(self):
+        big, app = tool("read_file", path="big.py"), tool("read_file", path="app.py")  # ~830 and ~36 tokens
+        res, lm, events = self.run_b2([big, app, self.FINAL], budget_tokens=850, min_room_tokens=50)
+        self.assertEqual([c["masked"] for c in res.tool_calls], [True, False])
+        self.assertIn("[masked to stay within the context budget: read_file big.py lines 1-60.", lm.calls[2][-3]["content"])
+        self.assertIn("mask", [e["event"] for e in events])
+        self.assertEqual(res.stop_reason, "answered")
+        self.assertLessEqual(res.context_tokens, 850)
+        # Without masking the big read does not fit after app.py: it is truncated and the agent must answer.
+        res, lm, _ = self.run_b2([app, big, self.FINAL], config="b2-nomask", budget_tokens=850, min_room_tokens=50)
+        self.assertEqual([c["masked"] for c in res.tool_calls], [False, False])
+        self.assertTrue(res.tool_calls[1]["truncated"])
+        self.assertLessEqual(res.context_tokens, 850)
+        self.assertEqual(res.stop_reason, "budget")
+        self.assertIn("cannot call more tools", lm.calls[2][-1]["content"])
+
+    def test_gives_up_after_repeated_bad_replies(self):
+        res, _, _ = self.run_b2(["nope", "still nope", "{}"], max_repairs=2)
+        self.assertEqual(res.stop_reason, "error")
+        self.assertIn("unusable reply", res.error)
 
 
 class GradeTests(unittest.TestCase):

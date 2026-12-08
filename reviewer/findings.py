@@ -68,6 +68,9 @@ def _extract_json(text: str):
             raise ParseError(f"invalid JSON: {exc}") from exc
 
 
+extract_json = _extract_json  # public name, used by the B2 agent to read tool calls
+
+
 def parse_findings(text: str) -> list[Finding]:
     """Parse and validate a model reply. Raises ParseError with a reason the model can act on."""
     data = _extract_json(text)

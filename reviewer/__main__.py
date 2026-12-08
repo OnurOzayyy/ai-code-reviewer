@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--description", default="")
     ap.add_argument("--model", default=None)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--show-context", action="store_true", help="print which code B1 retrieved")
+    ap.add_argument("--show-context", action="store_true", help="B1: print the retrieved spans; B2: print the reason for each tool call")
     ap.add_argument("--json", action="store_true", help="print the raw result as JSON")
     args = ap.parse_args()
 
@@ -62,7 +62,15 @@ def main() -> None:
         print(json.dumps(result.to_dict(), indent=2))
         return
     print(f"== {name} | {args.config.upper()} | {inp.title}")
-    if result.context_spans:
+    if args.config.startswith("b2"):
+        print(f"-- agent: {result.steps} tool calls, {result.model_calls} model calls, stopped: {result.stop_reason}")
+        for call in result.tool_calls:
+            shown = ", ".join(f"{k}={v!r}" for k, v in (call["args"] or {}).items()) if isinstance(call["args"], dict) else call["args"]
+            flags = "".join([" [masked later]" if call.get("masked") else "", " [truncated]" if call.get("truncated") else ""])
+            print(f"   {call['step']:>2}. {call['tool']}({shown}) -> {call['summary']}{flags}")
+            if args.show_context and call.get("thought"):
+                print(textwrap.indent(textwrap.fill(call["thought"], 96), "       "))
+    elif result.context_spans:
         files = sorted({s["file"] for s in result.context_spans})
         print(f"-- retrieved {len(result.context_spans)} spans (~{result.context_tokens} tokens) from {len(files)} files: {', '.join(files)}")
         if args.show_context:

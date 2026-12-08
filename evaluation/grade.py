@@ -123,6 +123,12 @@ def summarize(rows: list[dict], cases: dict[str, dict], *, verified_only: bool =
             per_seed["cost_usd"].append(statistics.mean(r.get("cost_usd", 0.0) for r in rs))
             per_seed["latency_s"].append(statistics.mean(r.get("latency_s", 0.0) for r in rs))
             per_seed["errors"].append(sum(1 for r in rs if r.get("error")))
+            if cfg.startswith("b2"):
+                per_seed["steps"].append(statistics.mean(r.get("steps", 0) for r in rs))
+                per_seed["model_calls"].append(statistics.mean(r.get("model_calls", 0) for r in rs))
+                per_seed["stopped_at_limit"].append(
+                    sum(1 for r in rs if r.get("stop_reason") in ("step_limit", "budget")) / len(rs))
+                per_seed["read_tokens"].append(statistics.mean(r.get("read_tokens", 0) for r in rs))
         all_seeds = [all(v) for v in detected_by_case.values()]
         summary[cfg] = {
             "seeds": len(seeds),
@@ -166,7 +172,12 @@ def render(summary: dict, cases: dict[str, dict], rows: list[dict], meta: dict) 
     row("Findings per case", "findings_per_case", pct=False)
     row("Unmatched findings per defect case", "unmatched_per_defect_case", pct=False)
     row("Invalid citations (of all findings)", "invalid_citation_rate")
-    row("Evidence span in context", "evidence_in_context")
+    row("Evidence span in context (B2: read by the agent)", "evidence_in_context")
+    if any(c.startswith("b2") for c in cfgs):
+        row("Tool calls per review (B2)", "steps", pct=False)
+        row("Model calls per review (B2)", "model_calls", pct=False)
+        row("Stopped by a step or budget limit (B2)", "stopped_at_limit")
+        row("Tool output read per review, tokens (B2)", "read_tokens", pct=False)
     row("Input tokens per review", "input_tokens", pct=False)
     row("Output tokens per review", "output_tokens", pct=False)
     lines.append("| Cost per review (USD) | " + " | ".join(

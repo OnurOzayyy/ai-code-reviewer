@@ -1,7 +1,9 @@
-"""Run one review: B0 (diff only) or B1 (diff + fixed retrieval).
+"""Run one review: B0 (diff only), B1 (diff + fixed retrieval) or B2 (diff + agentic retrieval).
 
-Both configurations use the same model, system prompt, rules and output
-contract; only the repository context differs. Every step is written to a
+All configurations use the same model, system prompt, rules and output
+contract; only the repository context differs. B2 runs a read-only tool loop
+(reviewer.agent): ``b2`` masks old file reads when its context budget is full,
+and ``b2-nomask`` is the ablation without masking. Every step is written to a
 local JSONL trace (an event log), which never leaves the machine.
 """
 
@@ -9,15 +11,16 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from reviewer import prompts
+from reviewer.agent import AgentConfig, run_agent
 from reviewer.findings import Finding, ParseError, parse_findings
 from reviewer.retrieval import RetrievalConfig, approx_tokens, retrieve_context
 from reviewer.verify import verify_all
 
-CONFIGS = ("b0", "b1")
+CONFIGS = ("b0", "b1", "b2", "b2-nomask")
 
 
 @dataclass
@@ -44,6 +47,11 @@ class ReviewResult:
     model_calls: int = 0
     parse_failures: int = 0
     error: str | None = None
+    # B2 only
+    steps: int = 0  # tool calls
+    tool_calls: list[dict] = field(default_factory=list)
+    stop_reason: str = ""  # "answered" | "step_limit" | "budget" | "error"
+    read_tokens: int = 0  # all tool output over the review (context_tokens is what was in view at the end)
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
@@ -73,6 +81,7 @@ def review(
     *,
     sample: int = 0,
     retrieval: RetrievalConfig | None = None,
+    agent: AgentConfig | None = None,
     trace_path: Path | None = None,
     max_repairs: int = 1,
 ) -> ReviewResult:
@@ -81,6 +90,14 @@ def review(
     trace = Trace(trace_path)
     start = time.monotonic()
     result = ReviewResult(config=config, findings=[], verification=[])
+
+    if config.startswith("b2"):
+        cfg = agent or AgentConfig()
+        if config == "b2-nomask":
+            cfg = replace(cfg, mask=False)
+        trace.log("agent_config", **cfg.__dict__)
+        run_agent(inp, lm, result, trace, sample=sample, cfg=cfg)
+        return _finish(inp, result, trace, start)
 
     context = None
     if config == "b1":
@@ -132,6 +149,10 @@ def review(
                 {"role": "user", "content": prompts.REPAIR.format(error=exc)},
             ]
 
+    return _finish(inp, result, trace, start)
+
+
+def _finish(inp: ReviewInput, result: ReviewResult, trace: Trace, start: float) -> ReviewResult:
     result.verification = verify_all(inp.repo, result.findings, inp.diff)
     trace.log(
         "findings",
