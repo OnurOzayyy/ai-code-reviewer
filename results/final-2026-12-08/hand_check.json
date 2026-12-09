@@ -1,0 +1,26 @@
+{
+  "criterion": "A finding detects the defect when its explanation names an input or code path that really triggers the labeled defect. The automatic grader matches by location only (file, and a line within 3 lines of a labeled defect or evidence span).",
+  "scope": "Every finding on a defect case in every configuration: all location-matched findings, and the one unmatched finding (B0 on mm-d02). B0 and B1 rows replay the midpoint replies, so their verdicts are the midpoint hand check. Every finding not listed below was judged to describe the labeled defect.",
+  "overrides": [
+    {"case_id": "mm-d02", "config": "b0", "seed": 0, "auto": false, "hand": true,
+     "reason": "Describes the defect correctly (module-qualified names no longer resolve) but cites a removed comment outside the 3-line window."},
+    {"case_id": "mm-d03", "config": "b0", "seed": 1, "auto": true, "hand": false,
+     "reason": "Narrower side effect: falsey nested valid_data is kept. Does not name the labeled defect (every invalid field stored as None)."},
+    {"case_id": "mm-d03", "config": "b0", "seed": 2, "auto": true, "hand": false,
+     "reason": "Narrower side effect: empty nested valid_data is kept. Does not name the labeled defect."},
+    {"case_id": "mm-d08", "config": "b0", "seed": 0, "auto": true, "hand": false,
+     "reason": "Blames objects without __getitem__; the guard above the diff (if not hasattr(obj, '__getitem__')) still sends them to getattr. The objects that break, namedtuples, are not named."},
+    {"case_id": "mm-d08", "config": "b0", "seed": 1, "auto": true, "hand": false,
+     "reason": "Same wrong trigger as seed 0: attribute-only objects, which the guard still handles."},
+    {"case_id": "mm-d08", "config": "b0", "seed": 2, "auto": true, "hand": false,
+     "reason": "Same wrong trigger as seed 0: attribute-only objects, which the guard still handles."},
+    {"case_id": "mm-d08", "config": "b2", "seed": 1, "auto": true, "hand": false,
+     "reason": "Same wrong trigger as B0: 'a normal object ... but no __getitem__', which the guard still handles."},
+    {"case_id": "mm-d01", "config": "b2-nomask", "seed": 1, "auto": true, "hand": false,
+     "reason": "Attributes the bug to Schema load/dump with many=True. Schema checks many=True input with is_sequence_but_not_string, not is_collection, so that path is unchanged."},
+    {"case_id": "mm-d01", "config": "b2-nomask", "seed": 2, "auto": true, "hand": false,
+     "reason": "Attributes the bug to Schema.dump with many=True, which has no is_collection guard; that path is unchanged."},
+    {"case_id": "mm-d03", "config": "b2-explore", "seed": 2, "auto": true, "hand": false,
+     "reason": "Narrower side effect: an empty nested valid_data ({}) is now kept. Says None is the default and does not name the labeled defect."}
+  ]
+}

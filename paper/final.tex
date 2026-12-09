@@ -1,0 +1,228 @@
+\documentclass{article} % For LaTeX2e
+\usepackage{iclr2025_conference,times}
+
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Show the author name (course submission, not double-blind review).
+\iclrfinalcopy
+
+% Every number below comes from make_tables.py, which reads results/final-2026-12-08.
+\input{numbers.tex}
+% LaTeX's \input is not expandable, so a table row file inside a tabular would break \bottomrule.
+\makeatletter\newcommand{\tablerows}[1]{\@@input #1 }\makeatother
+
+\title{Context or Noise? Repository Context and Agentic Retrieval for LLM Code Review}
+
+\author{Onur Ozay \\
+Stanford University --- CS329Z: Engineering AI Agents
+}
+
+\begin{document}
+
+\maketitle
+\lhead{CS329Z Engineering AI Agents --- Final Report}
+
+\begin{abstract}
+LLM code reviewers usually see only the diff, but many defects break code the diff does not show: a caller, a contract, a sentinel checked in another module. I ask whether repository context helps a read-only LLM reviewer catch such defects, and whether an agent that chooses what to read beats a fixed retrieval procedure. I built a benchmark of 14 merge requests on the \texttt{marshmallow} library: 8 inject a defect that the repository's own tests confirm, and 6 are behavior-preserving refactors. Each defect is labeled with where its evidence lives. Five reviewers share one model, prompt and output contract and differ only in context: the diff alone, fixed retrieval of changed functions and their callers, a ReAct agent with read-only tools, the agent without observation masking, and the agent forced to explore. Over \nReviews{} reviews, hand-checked detection ranges from \detBzero{} to \detBtwo{}, and no configuration is clearly ahead: two configurations that ran the same loop differ by 3 of 24 samples. Context changed how conservative the reviewer was, not how much it caught: fixed retrieval cut false alarms on clean changes from \faBzero{} to \faBone{}. The agent rarely used its tools. Forcing it to read raised the share of defects whose evidence it saw from \evBtwo{} to \evBtwoexplore{} but did not raise detection. Most misses happened with the evidence in context, often after the agent had asked exactly the right question. On this benchmark the bottleneck is reasoning over code already in view, not retrieval.
+\end{abstract}
+
+\section{Introduction}
+
+Code review is one of the main ways software teams catch defects \citep{bacchelli2013expectations}, and teams increasingly add LLM review bots that comment on merge requests. Most of these bots review the diff. A diff can look correct while breaking code it does not show: a helper starts accepting inputs its callers rely on it to reject, a sentinel that another module checks for is replaced, or an error format that users parse changes shape. A human reviewer who knows the codebase catches these by recalling or looking up that code. An LLM reviewer can be given the same code, by a fixed retrieval step or by letting it explore the repository as an agent. But more context is not free: irrelevant context distracts language models \citep{shi2023distracted}, and long contexts are used unevenly \citep{liu2024lost}. Whether repository context is signal or noise for review is an empirical question.
+
+I study three research questions. \textbf{RQ1:} Does retrieving related repository code improve detection of defects that are not apparent from the diff alone? \textbf{RQ2:} Does agentic exploration outperform a fixed retrieval procedure in detection and false alarms? \textbf{RQ3:} When the reviewer misses a defect, did it fail to retrieve the relevant code, or did it see it and fail to recognize the problem?
+
+To answer them I hold everything fixed except the context. All configurations use the same model, system prompt, repository rules and output contract, and the two retrieval approaches get the same 12K-token context budget. The contributions are:
+\begin{itemize}
+\item A small benchmark of merge requests in which every injected defect is confirmed by a failing repository test, labeled by the context it needs and by the location of its evidence. This makes it possible to separate retrieval misses from reasoning misses.
+\item A read-only reviewer in three patterns (single call, retrieve-then-review workflow, ReAct agent), with code-based citation checking, an observation-masking ablation and a forced-exploration variant, all at equal context budget.
+\item A negative result with a diagnosis. No configuration detects clearly more defects. Context makes the reviewer more conservative and its explanations more accurate. The agent under-explores, and forcing it to explore turns retrieval misses into reasoning misses instead of hits.
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph{Automated code review.} Earlier learned reviewers were trained on pairs of diffs and human review comments \citep{tufano2021towards,li2022codereviewer} and scored by similarity to the human comment. I instead score defect detection against test-validated labels, which measures whether a review finds a real bug rather than whether it sounds like one.
+
+\paragraph{Repository-level benchmarks.} SWE-bench \citep{jimenez2024swebench} evaluates issue resolution with repository tests, and Defects4J \citep{just2014defects4j} collects real faults with triggering tests. SWE-smith \citep{yang2025swesmith} synthesizes bugs by modifying working code and keeping those that break tests. My cases are built the same way, at a much smaller scale, but the task is review rather than repair: the reviewer never sees or runs the tests.
+
+\paragraph{Retrieval and agents for code.} Retrieval-augmented generation \citep{lewis2020rag} and iterative repository retrieval \citep{zhang2023repocoder} add code context to generation. SWE-agent \citep{yang2024sweagent} gives an LLM an interface to explore and edit a repository, building on ReAct \citep{yao2023react}, while Agentless \citep{xia2024agentless} shows that a fixed localization-and-repair pipeline can be competitive with such agents at lower cost. B1 against B2 asks the same workflow-or-agent question \citep{anthropic2024agents} for review. For agent context, I follow \citet{lindenbauer2025complexity}, who find that masking old observations is as efficient as summarizing them with an LLM.
+
+\paragraph{Verification and reliability.} LLMs do not reliably correct their own reasoning without external feedback \citep{huang2024cannot}, while checks grounded in tools do help \citep{gou2024critic}. I therefore check citations with code. To measure consistency across samples I report the share of defects caught in every sample, in the spirit of pass$^k$ \citep{yao2024taubench}.
+
+\section{Environment \& Data}
+\label{sec:data}
+
+\paragraph{Task and environment.} The reviewer sees what a human reviewer sees: the merge request's title and description, its unified diff, a short file of repository review rules and, depending on the configuration, code from a checkout of the repository with the change applied. It is read-only: it cannot run code, post comments or edit files. It returns JSON findings, each with file, line, severity, title, explanation, quoted evidence and a suggested fix. Repository content is untrusted data, not instructions.
+
+\paragraph{Benchmark.} The repository is \texttt{marshmallow}, a Python serialization library of about 5,000 source lines, pinned to tag 4.3.1. Its modules share explicit contracts. For example, \texttt{fields}, \texttt{schema} and \texttt{utils} share a \texttt{missing} sentinel distinct from \texttt{None}, and \texttt{error\_store} defines the shape of validation errors that \texttt{schema} and users rely on. Each case is one merge request: a title, a description written as a plausible author would write it, and a patch against the pinned commit. The 8 \emph{defect cases} inject one realistic bug into an otherwise reasonable change, such as a refactor, a cleanup or a narrowed exception handler. The 6 \emph{clean cases} are behavior-preserving refactors that measure false alarms. Table~\ref{tab:cases} lists the defects. Each defect is labeled with where its evidence lives (\texttt{context\_needed}): \texttt{local} (the diff shows it), \texttt{same\_file} (unchanged code in the changed file) or \texttt{cross\_file} (other files). Each also records the defect's location and its \emph{evidence} spans, such as the caller that breaks. Cases are written as text edits in a build script that generates each patch with \texttt{git diff} and resolves every labeled location from an anchor line, so labels always match the patch.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llp{0.42\textwidth}rrrrr@{}}
+\toprule
+\textbf{Case} & \textbf{Ctx} & \textbf{Injected defect} & \textbf{B0} & \textbf{B1} & \textbf{B2} & \textbf{-nm} & \textbf{-ex} \\
+\midrule
+\tablerows{tables/cases_described.tex}
+\bottomrule
+\end{tabular}
+\caption{Defect cases and hand-checked detections out of \nSeeds{} samples, with the automatic count in parentheses where it differs. -nm: B2-nomask; -ex: B2-explore. Ctx: the context the defect needs.}
+\label{tab:cases}
+\end{table}
+
+\paragraph{Validation.} Every case runs against the repository's own test suite. The unchanged commit passes all 1,188 tests, every clean case passes all of them, and each defect case fails between 2 and 14. The failing tests match the labels; for example, d01 fails the test that \texttt{List} rejects a dict, and d08 fails the test that serializes a namedtuple. The tests serve only as the answer key; the reviewer never sees them.
+
+\paragraph{Metrics.} A finding \emph{matches} a defect when it cites the defect's file and a line within three lines of a labeled defect or evidence location. Because location says nothing about whether the explanation is right, I hand-checked all \nHandChecked{} findings on defect cases. The criterion is whether the explanation names an input or code path that really triggers the labeled defect. \emph{Detection} below is the hand-checked rate unless marked automatic. I also report: the share of defects detected in all \nSeeds{} samples; the false-alarm rate on clean cases, for any finding and for high or medium severity only; the invalid-citation rate (Section~\ref{sec:methods}); for retrieval configurations, \emph{evidence in context}, whether a labeled evidence span was in the model's context (B1) or read by the agent (B2), which separates retrieval from reasoning misses (RQ3); tool use; and tokens, cost and latency per review.
+
+\section{Methods}
+\label{sec:methods}
+
+All configurations call \texttt{openai/gpt-6-luna} through OpenRouter with low reasoning effort and JSON output, using the same system prompt, rules and output contract. Only the repository context differs, so differences can be attributed to it. In the vocabulary of \citet{anthropic2024agents}, B0 is a single call, B1 a two-step workflow and B2 an agent.
+
+\paragraph{B0: diff only.} One call with the merge request, rules and diff. A reply that is not valid JSON gets one repair turn with the parse error.
+
+\paragraph{B1: fixed retrieval.} A deterministic procedure with no model in the loop. (1)~For each changed Python file, it takes the whole post-change file if it has at most 250 lines, and otherwise every function or class that a hunk touches, found with Python's \texttt{ast}. (2)~For each changed function name, it runs \texttt{git grep -w} across the repository, ignoring imports, and shows each hit as its enclosing function (up to 80 lines) or a 25-line window. Hits are spread round-robin across files, other source modules first and tests last, at most six per symbol. (3)~Spans are added in that order up to 12K tokens, with line numbers. On this benchmark B1's context is 0.3K to 4.6K tokens.
+
+\paragraph{B2: agentic retrieval.} The model starts from the B0 prompt, with tool instructions appended to the system prompt, and runs a ReAct loop \citep{yao2023react} (Figure~\ref{fig:agent}). On each turn it replies with one JSON object: either a tool call with a short stated reason, or the final findings. The tools are read-only:
+\begin{itemize}
+\item \texttt{search\_code(pattern, path, regex)} runs \texttt{git grep} and returns at most 30 matching lines;
+\item \texttt{read\_file(path, start, end)} returns at most 150 numbered lines;
+\item \texttt{list\_dir(path)} lists one directory.
+\end{itemize}
+Paths are resolved and must stay inside the checkout, \texttt{.git} is off limits, and no tool runs repository code. A failed call, such as a bad path, comes back as an observation the agent can correct. Two budgets bound a review: at most 10 tool calls, and at most 12K tokens of tool output in view at once, the same as B1's budget. B1 and B2 therefore differ in how context is chosen, not in how much of it the model may see. After each result, a status line reports the tokens in view and the calls left. When the next result would not fit, B2 replaces the oldest \texttt{read\_file} results with a one-line note naming the masked lines, so the agent can keep exploring \citep{lindenbauer2025complexity}. Once no budget is left, the agent must answer. Unusable replies get a repair note, and the review fails after more than two in a row; no review failed. The prompt lists what to check (callers of changed functions, contracts the changed code must keep, code the description says is unaffected) and ends with ``Answer as soon as you can decide.'' Tool results are wrapped in tags that the prompt marks as repository data, not instructions.
+
+\paragraph{Ablation and variant.} \textbf{B2-nomask} truncates a result that does not fit instead of masking, and then the agent must answer. \textbf{B2-explore} is B2 with a minimum of three successful tool calls before an answer is accepted: read the change, search for its callers, and read one. An earlier answer gets a reminder; after two reminders, it is accepted and marked as early. I added B2-explore after seeing that B2 often answered without reading anything, so it is a post-hoc probe of RQ2, not a preregistered configuration. The B2 and B2-nomask prompts stay byte-identical when it is off.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=5mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=gray!7},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\node[box] (mr) {Merge request\\title, description,\\diff, rules};
+\node[box, right=of mr] (llm) {Model call\\(one JSON reply)};
+\node[box, right=11mm of llm, text width=3.2cm] (tools) {Read-only tools\\\texttt{search\_code}, \texttt{read\_file}, \texttt{list\_dir}\\confined to the checkout};
+\node[box, below=of tools, text width=3.2cm] (obs) {Result + status line\\tokens in view, calls left};
+\node[box, below=of llm, text width=3.1cm] (budget) {Budget full?\\B2: mask oldest \texttt{read\_file}\\B2-nomask: truncate, answer};
+\node[box, right=of tools] (find) {Findings JSON\\file, line, severity,\\explanation, evidence};
+\node[box, below=of find] (check) {Citation check\\by code, then\\grading};
+\draw[arr] (mr) -- (llm);
+\draw[arr] (llm) -- node[above]{tool call} (tools);
+\draw[arr] (tools) -- (obs);
+\draw[arr] (obs) -- (budget);
+\draw[arr] (budget) -- (llm);
+\draw[arr] (llm.north) -- ++(0,4mm) -| node[pos=0.25, above]{final answer} (find.north);
+\draw[arr] (find) -- (check);
+\end{tikzpicture}
+\caption{The B2 review loop. The model sees the merge request, then alternates tool calls and results until it answers with findings. Budgets: 10 tool calls and 12K tokens of tool output in view. B2-explore rejects an answer given before three successful tool calls.}
+\label{fig:agent}
+\end{figure}
+
+\paragraph{Citation verification.} Following \citet{huang2024cannot} and \citet{gou2024critic}, findings are checked by code, not by asking the model to double-check. The check asks whether the cited file exists, whether the line is in range, and whether the quoted evidence appears within six lines of it; removed lines count as present in the diff.
+
+\paragraph{Engineering.} Every review writes a local JSONL trace of prompts, replies, tool calls with their stated reasons, tokens, cost, latency, context spans and findings. Replies are cached on disk, keyed by the exact request and the sample index, so the \nSeeds{} samples are independent and a rerun of an unchanged experiment is free; B0 and B1 in the final run replay the midpoint replies. A ledger records every paid call, and a budget cap stops new ones. Twenty-one deterministic tests with a scripted model cover the tools' path confinement, the loop, masking, budget limits, forced answers and the B2-explore minimum. The full run of \nReviews{} reviews (14 cases $\times$ 5 configurations $\times$ \nSeeds{} samples) cost \totalCost{}.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Metric} & \textbf{B0} & \textbf{B1} & \textbf{B2} & \textbf{B2-nomask} & \textbf{B2-explore} \\
+\midrule
+\tablerows{tables/main.tex}
+\bottomrule
+\end{tabular}
+\caption{Results over \nReviews{} reviews: 14 cases $\times$ \nSeeds{} samples per configuration. Rates are means over samples, with the min--max across samples in parentheses. Detection is hand-checked unless marked automatic. Evidence in context is the share of defects with a labeled evidence span in B1's context or read by the agent.}
+\label{tab:results}
+\end{table}
+
+\paragraph{RQ1 and RQ2: no configuration catches clearly more defects.} Table~\ref{tab:results} shows hand-checked detection of \detBzero{} for B0 (\hitsBzero{} of \nSamples{} samples), \detBone{} for B1, \detBtwo{} for B2, and \detBtwonomask{} for both B2-nomask and B2-explore. These differences are within the noise of this benchmark. The clearest measure of that noise is B2 against B2-nomask. Masking never triggered in any review, because the most tool output any agent read in one review was \maxReadBtwoexplore{} tokens against a 12K budget. The two configurations therefore ran the same loop, differing only in one prompt sentence and in sampling, yet their detection differs by 3 of \nSamples{} samples (\detBtwo{} against \detBtwonomask{}). Two results do survive. First, context made the reviewer more conservative: B1 raised a false alarm on \faBone{} of clean reviews against \faBzero{} for B0, and every false alarm in every configuration was low severity. Second, context made explanations more accurate. Location-only grading overstates B0 most, at \autoDetBzero{} automatic against \detBzero{} hand-checked, because 5 of B0's 19 automatic detections named the wrong trigger or only a narrower side effect. That happened once for B2, twice for B2-nomask, once for B2-explore and never for B1. No configuration produced an invalid citation.
+
+\paragraph{Which defects are caught.} Table~\ref{tab:cases} shows that the configurations differ more in \emph{which} defects they catch than in how many. The local defects are the easiest: d05 is caught in all 15 samples and d04 in 12. Two of the three cross-file defects, d06 and d07, are caught from the diff alone in every B0 sample, so their \texttt{cross\_file} labels overstate how much context they need, or the model knows \texttt{marshmallow}. The hard cases are d01 and d08. d01 was caught once in 15 samples, by B2. Both B2-nomask matches blamed a \texttt{Schema} code path that does not use the changed helper. d08 was caught once, by B2, which named the objects that actually break (namedtuples). All three B0 matches and one B2 match blamed objects without \texttt{\_\_getitem\_\_}, which a guard just above the diff still handles.
+
+\paragraph{The agent under-explores.} B2 made \stepsBtwo{} tool calls per review and answered without any in \zeroBtwo{} of 42 reviews, including \zeroCleanBtwo{} of 18 clean reviews; B2-nomask skipped tools in \zeroBtwonomask{} of 42. Across both, it never listed a directory and never reached a step or context limit. It read \readsBtwo{} tokens of tool output per review on average, a small fraction of the budget. As a result, the agent had the evidence in view for only \evBtwo{} of defects, against \evBone{} for B1's fixed retrieval. Part of this is likely the prompt's ``Answer as soon as you can decide'': the model was confident from the diff, and the instruction let it stop. B2-explore removes that option. It made \stepsBtwoexplore{} calls per review (\readCallsBtwoexplore{} reads and \searchCallsBtwoexplore{} searches, no tool errors), answered too early \nudgesBtwoexplore{} times and complied after the reminder every time, and saw the evidence for \evBtwoexplore{} of defects. Detection did not follow (Figure~\ref{fig:detection}): \detBtwoexplore{}, at \costBtwoexplore{} and \latBtwoexplore{} s per review against \costBtwo{} and \latBtwo{} s for B2.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Detected}} & \multicolumn{2}{c}{\textbf{Missed}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Config} & evidence seen & not seen & evidence seen & not seen & \textbf{Misses with evidence} \\
+\midrule
+\tablerows{tables/rq3.tex}
+\bottomrule
+\end{tabular}
+\caption{RQ3: the \nNonlocalSamples{} samples of non-local defects per configuration, split by hand-checked detection and by whether a labeled evidence span was in context (B1) or read by the agent (B2 variants).}
+\label{tab:rq3}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=9pt, width=0.92\linewidth, height=4.2cm,
+  ymin=0, ymax=100, ylabel={\% of defects}, ylabel style={font=\small},
+  symbolic x coords={B0,B1,B2,B2-nomask,B2-explore}, xtick=data,
+  tick label style={font=\small}, enlarge x limits=0.12,
+  legend style={font=\small, at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none},
+  cycle list={{fill=blue!55!black, draw=blue!55!black},{fill=orange!85!black, draw=orange!85!black}},
+  error bars/error bar style={black}, ymajorgrids, grid style={gray!25},
+]
+\tablerows{tables/fig_detection.tex}
+\legend{Detected (hand-checked), Evidence in context}
+\end{axis}
+\end{tikzpicture}
+\caption{Reading more did not mean catching more. Bars are means over \nSeeds{} samples; whiskers show the min--max across samples. B0 has no retrieved context. B2-explore sees the evidence far more often than B2 but detects fewer defects.}
+\label{fig:detection}
+\end{figure}
+
+\paragraph{RQ3: most misses are reasoning misses.} Table~\ref{tab:rq3} splits the non-local defect samples. All \missAllBone{} of B1's misses had the evidence in context, as did \missEvBtwoexplore{} of B2-explore's \missAllBtwoexplore{}. Plain B2's misses were mostly retrieval misses (\missEvBtwo{} of \missAllBtwo{} with evidence), but forcing it to read did not turn them into hits. It turned them into reasoning misses. The reviewer also detects defects whose labeled evidence it never saw, mostly d03, d06 and d07, where the diff and the model's prior knowledge of the library suffice.
+
+\paragraph{Error analysis.} I read the traces of every miss and every overridden match. Four failure modes recur.
+\begin{enumerate}
+\item \textbf{Right question, no verdict.} The agent's stated reasons show it suspecting the actual defect, reading the right code, and then reporting nothing. On d01, B2-explore read the \texttt{is\_collection} callers in \texttt{fields.py} in all three samples, giving reasons such as \emph{``accepting dicts could alter validation or deserialization semantics for nested and list fields''}, and returned no findings each time. On d08, it read the docstring that promises a fallback to \texttt{getattr} ``if an exception is raised'' and asked \emph{``whether they depend on TypeError or AttributeError being swallowed''}, then returned no findings in all three samples. The missing step is constructing a concrete input that triggers the bug, such as a dict passed to \texttt{List}, or a namedtuple, whose string indexing raises \texttt{TypeError}. Reading code does not supply that input.
+\item \textbf{Right line, wrong trigger.} Nine of the \nHandChecked{} findings matched by location but named a trigger that does not cause the defect, or only a narrower side effect. The diff-only reviewer is most exposed, because it must guess the mechanism from the changed lines alone: on d08 it blamed attribute-only objects, which the code just above the diff handles. These are the findings that make location-only grading overstate detection.
+\item \textbf{Deferring to the description.} The hardest cases have descriptions that argue the change is safe: dicts ``are iterable collections'' (d01), the old \texttt{except} ``can hide real bugs'' (d08), \texttt{valid\_data} ``already defaults to None'' (d03). When the agent cannot produce a counterexample, it accepts the author's framing. This is a hypothesis from reading traces; an ablation that removes the description would test it.
+\item \textbf{Speculative edge cases on clean changes.} All false alarms were low-severity findings on two clean cases, about datetime subclasses that override \texttt{utcoffset} and \texttt{bytes} subclasses. They are technically possible and practically irrelevant, and repository context reduced them most.
+\end{enumerate}
+
+\section{Discussion and Conclusion}
+
+On this benchmark, repository context was mostly noise for detection and signal for precision. Giving the reviewer the surrounding code made it raise fewer speculative findings and explain the ones it raised more accurately, but it did not catch more defects. Letting an agent choose its context did not help either: left alone it barely explored, and made to explore it saw the evidence and still missed. The defects that remained hard needed a concrete triggering input. The agent could name the risk but not demonstrate it, so it deferred to the author's description. For review bots, this suggests investing in reasoning and verification over retrieval: asking the model for a concrete counterexample before it accepts or reports a change, or letting it run one in a sandbox. Both reach for the same thing a human reviewer does when unsure, a test.
+
+\paragraph{Limitations.} The benchmark is small: 8 defects in one repository, reviewed by one model, so differences of a few samples in \nSamples{} are not distinguishable from sampling noise, and I report directions, not significance. The midway plan called for 25--30 cases with a second, held-out repository, an LLM judge for explanation match, and a control for context length; none is done, and the per-case results should be read as case studies. The defects are injected, not mined, and I labeled them myself. B2-explore was added after seeing the B2 results. The B2 prompt's ``Answer as soon as you can decide'' likely contributed to under-exploration. A popular library may be partly memorized, which would favor the diff-only baseline. Every defect breaks an existing test, so continuous integration would catch it before review; the most valuable reviews target defects that tests miss. A natural next step is to package the cases as containerized tasks, for example in Harbor's task format, and compare a general shell agent with the failing tests hidden.
+
+\section{Safety and Ethical Considerations}
+
+The reviewer is read-only by design. It prints findings and never posts comments, edits files or runs the code under review. The agent's tools resolve every path and refuse anything outside the checkout, including \texttt{.git}. Merge-request text, repository code and tool results are untrusted input: they are wrapped in tagged blocks that the system prompt marks as data. I have not tested the reviewer against adversarial prompt injection, so deploying it on untrusted merge requests would need that evaluation first. Only a public, MIT-licensed open-source repository was sent to the model provider, and no personal or proprietary data was used. The main risk of a tool like this is automation bias. The reviewer missed a quarter to over a third of the injected defects, and some findings cite the right line with the wrong explanation, so a passing review must not be read as evidence that a change is safe. It should supplement human review, not replace it. All prompts, traces and costs are logged locally, which makes its behavior auditable.
+
+\subsubsection*{Acknowledgments}
+I thank the CS329Z teaching staff.
+
+\subsubsection*{Authorship Statement}
+I am the sole author. I chose the problem and research questions, designed the configurations and evaluation, directed the implementation, decided which experiments to run, and am responsible for every claim in this report. No one outside the class contributed. The role of AI tools is described in the AI-Use Disclosure Statement below. The code, benchmark and results are at \url{https://github.com/OnurOzayyy/ai-code-reviewer}; \texttt{results/final-2026-12-08} holds the run reported here, which regrades without model calls.
+
+\bibliography{references}
+\bibliographystyle{iclr2025_conference}
+
+\appendix
+\section{AI-Use Disclosure Statement}
+
+I used Claude (Anthropic), through Claude Code, throughout the project. \emph{Ideation:} I developed the research questions, the configurations and the evaluation plan by brainstorming with Claude Code; B2-explore was Claude's suggestion after the B2 results. \emph{Code:} Claude implemented all of the code, including the agent, the tools, the evaluation harness and the tests. \emph{Data:} Claude drafted the benchmark cases, both the injected defects and their labels; validation against the repository's test suite is automated (\texttt{bench.validate}). \emph{Experiments and analysis:} Claude ran the evaluation at my direction with my API key, performed the hand check of findings, recorded with a reason for each override in \texttt{hand\_check.json}, and drafted the error analysis from the traces. \emph{Writing:} Claude drafted this report from the implementation and results, and generated every number in it from the committed run with a script. I take full responsibility for the contents. No AI tool is an author.
+
+\end{document}

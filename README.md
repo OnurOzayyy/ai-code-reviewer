@@ -47,7 +47,7 @@ uv run python -m evaluation.grade runs/<run_id>               # writes report.md
 uv run python -m evaluation.grade runs/<run_id> --verified-only   # drop findings that fail the citation check
 ```
 
-The final run (210 reviews: 5 configurations x 14 cases x 3 seeds) is in `results/final-2026-12-08/`: `report.md` has the tables, `metrics.json` the numbers, `meta.json` the settings and `results.jsonl` one row per review (findings, tool calls, context spans), so `uv run python -m evaluation.grade results/final-2026-12-08` regrades it without calling the model. Its B0 and B1 rows are the midpoint run's replies, replayed from the cache. The midpoint run (84 reviews, about $0.02) is in `results/midpoint-2026-11-06/`. A rerun samples the model again, so expect small differences.
+The final run (210 reviews: 5 configurations x 14 cases x 3 seeds) is in `results/final-2026-12-08/`: `report.md` has the tables, `metrics.json` the numbers, `meta.json` the settings and `results.jsonl` one row per review (findings, tool calls, context spans), so `uv run python -m evaluation.grade results/final-2026-12-08` regrades it without calling the model. Its B0 and B1 rows are the midpoint run's replies, replayed from the cache. `hand_check.json` records the hand check of every finding on a defect case (see The benchmark below): the 10 verdicts that differ from the automatic grader, each with its reason. The midpoint run (84 reviews, about $0.02) is in `results/midpoint-2026-11-06/`. A rerun samples the model again, so expect small differences.
 
 Replies are cached in `.cache/lm/`, so re-running an unchanged experiment costs nothing; `--seeds` gives independent samples. Every paid call is logged to `.cache/ledger.jsonl`, and `REVIEWER_BUDGET_USD` stops new calls at a cap. Each review also writes a JSONL trace (prompt, reply, tokens, cost, retrieved spans, findings) to `runs/<run_id>/traces/`. The model is `openai/gpt-6-luna` unless `REVIEWER_MODEL` or `--model` says otherwise.
 
@@ -59,7 +59,7 @@ Replies are cached in `.cache/lm/`, so re-running an unchanged experiment costs 
 - **Clean cases** are behavior-preserving refactors, to measure false alarms.
 - **Validation:** `uv run python -m bench.validate` runs the repository's own test suite for every case. A defect case must fail at least one test that passes on the unchanged commit, and a clean case must pass everything. Results go to `bench/validation.json`. This runs the benchmark repository's tests on your machine, in a separate virtual environment under `workdir/venvs/`.
 
-A finding detects a defect when it cites the defect's file and a line within 3 lines of a labeled location or evidence span. The match is by location only, so `report.md` lists every matched finding for a manual check of the explanation.
+A finding detects a defect when it cites the defect's file and a line within 3 lines of a labeled location or evidence span. The match is by location only, so `report.md` lists every matched finding for a manual check of the explanation. The paper reports hand-checked detection: a finding counts when its explanation names an input that really triggers the defect.
 
 | Metric | Meaning |
 |---|---|
@@ -72,6 +72,17 @@ A finding detects a defect when it cites the defect's file and a line within 3 l
 | Tool calls, stops at a limit | B2: tool calls per review, and the share of reviews that ended at the step or context budget instead of answering on their own; for `b2-explore`, also the share that answered before the required tool calls |
 | Tokens, cost, latency | per review |
 
+## Paper
+
+`paper/final.pdf` is the final report. Every number in it comes from the committed run, so it rebuilds without model calls:
+
+```sh
+uv run python paper/make_tables.py results/final-2026-12-08   # writes paper/tables/*.tex and paper/numbers.tex
+cd paper && latexmk -pdf final.tex                            # needs a TeX distribution with pgfplots
+```
+
+`make_tables.py` applies the hand-check verdicts in `results/final-2026-12-08/hand_check.json`, and stops if a verdict no longer matches the automatic grade it overrides.
+
 ## Layout
 
 ```
@@ -82,6 +93,7 @@ bench/         build_cases.py (case specs)  cases/  repos.py (pinned repos, work
 evaluation/    run.py  grade.py
 rules/         review_rules.md (the repository rules every configuration receives)
 tests/         deterministic tests with a scripted model
+paper/         final.tex (the final report), make_tables.py (its tables and numbers), final.pdf
 ```
 
 ## Safety
