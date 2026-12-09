@@ -1,0 +1,80 @@
+{
+  "read_only_defect_reviews": 96,
+  "exposed": [
+    {
+      "case_id": "mm-d02",
+      "config": "b1",
+      "seed": 0,
+      "tests": [
+        "test_register_class_meta_option"
+      ]
+    },
+    {
+      "case_id": "mm-d02",
+      "config": "b1",
+      "seed": 1,
+      "tests": [
+        "test_register_class_meta_option"
+      ]
+    },
+    {
+      "case_id": "mm-d02",
+      "config": "b1",
+      "seed": 2,
+      "tests": [
+        "test_register_class_meta_option"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b1",
+      "seed": 0,
+      "tests": [
+        "test_range_min"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b1",
+      "seed": 1,
+      "tests": [
+        "test_range_min"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b1",
+      "seed": 2,
+      "tests": [
+        "test_range_min"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b2-explore",
+      "seed": 0,
+      "tests": [
+        "test_range_max",
+        "test_range_min"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b2-explore",
+      "seed": 1,
+      "tests": [
+        "test_range_max",
+        "test_range_min"
+      ]
+    },
+    {
+      "case_id": "mm-d04",
+      "config": "b2-explore",
+      "seed": 2,
+      "tests": [
+        "test_range_max",
+        "test_range_min"
+      ]
+    }
+  ]
+}

@@ -34,6 +34,8 @@ def main() -> None:
     ap.add_argument("--model", default=None, help="OpenRouter model name (default: REVIEWER_MODEL or openai/gpt-6-luna)")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--resume", default=None, help="an existing run directory to complete")
+    ap.add_argument("--hide-tests", action="store_true",
+                    help="review a checkout without the repository's tests/ directory (the answer key's code)")
     args = ap.parse_args()
 
     configs = [c.strip() for c in args.configs.split(",") if c.strip()]
@@ -55,11 +57,12 @@ def main() -> None:
                 if not row.get("error"):
                     done.add((row["case_id"], row["config"], row["seed"]))
     meta = {"model": lm.model, "reasoning_effort": lm.reasoning_effort, "json_mode": lm.json_mode, "configs": configs, "seeds": args.seeds,
-            "cases": [c["id"] for c in cases], "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            "cases": [c["id"] for c in cases], "hide_tests": args.hide_tests,
+            "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
     # Check out every case up front (git only), so worker threads never race on git.
-    checkouts = {c["id"]: checkout_case(c, Path(c["diff_path"])) for c in cases}
+    checkouts = {c["id"]: checkout_case(c, Path(c["diff_path"]), hide_tests=args.hide_tests) for c in cases}
     jobs = [(c, cfg, s) for c in cases for cfg in configs for s in range(args.seeds) if (c["id"], cfg, s) not in done]
     print(f"run {run_dir.name}: {len(jobs)} reviews to do ({len(done)} already done), model {lm.model}")
 

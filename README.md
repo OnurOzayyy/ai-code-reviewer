@@ -98,6 +98,15 @@ The committed B3 run is in `results/final-2026-12-08/b3/`: `results.jsonl` (one 
 path/to/python -m evaluation.locagent_reach --locagent path/to/LocAgent --run results/final-2026-12-08
 ```
 
+## Do the read-only reviewers see the answer key?
+
+The repository's tests are the answer key. No reviewer runs them or sees their results, but B1's retrieval and B2's tools can read test files like any other file. `evaluation/test_exposure.py` finds the reviews that had the code of a failing test in context: 9 of the 96 read-only defect reviews, all on d02 and d04 (`results/final-2026-12-08/test_exposure.json`). To check that this does not drive the results, B1 and the three B2 configurations were rerun on a checkout with `tests/` removed from the files and the git index (`--hide-tests`). Detection moved by at most 2 of 24 samples and no false alarm changed. The rerun is in `results/final-2026-12-08/notests/`, with the hand check of every changed finding in its `hand_check.json`.
+
+```sh
+uv run python -m evaluation.test_exposure results/final-2026-12-08
+uv run python -m evaluation.run --configs b1,b2,b2-nomask,b2-explore --seeds 3 --hide-tests   # about $0.14
+```
+
 ## Paper
 
 `paper/final.pdf` is the final report. Every number in it comes from the committed run, so it rebuilds without model calls:
@@ -116,7 +125,7 @@ reviewer/      llm.py (OpenRouter client, cache, ledger, budget)  diffs.py  find
                retrieval.py (B1)  agent.py (B2: tools and loop)  verify.py (citation check)
                prompts.py  pipeline.py  __main__.py (CLI)
 bench/         build_cases.py (case specs)  cases/  repos.py (pinned repos, worktrees)  validate.py
-evaluation/    run.py  grade.py  locagent_reach.py (graph retrieval, no model)
+evaluation/    run.py  grade.py  locagent_reach.py (graph retrieval, no model)  test_exposure.py
 sandbox/       B3 with Harbor: make_tasks.py  verifier.py  summarize.py  pinned_agent.py  agent.yaml
 rules/         review_rules.md (the repository rules every configuration receives)
 tests/         deterministic tests with a scripted model

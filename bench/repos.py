@@ -41,10 +41,14 @@ def ensure_repo(name: str) -> Path:
     return path
 
 
-def checkout_case(case: dict, diff_path: Path, *, fresh: bool = False) -> Path:
-    """A worktree at the case's commit with its diff applied: what the reviewer sees."""
+def checkout_case(case: dict, diff_path: Path, *, fresh: bool = False, hide_tests: bool = False) -> Path:
+    """A worktree at the case's commit with its diff applied: what the reviewer sees.
+
+    With hide_tests, the repository's tests/ directory is removed from the worktree and
+    its index, so git grep, read_file and list_dir cannot reach the answer key's code.
+    """
     base = ensure_repo(case["repo"])
-    path = WORKDIR / "cases" / case["id"]
+    path = WORKDIR / ("cases-notests" if hide_tests else "cases") / case["id"]
     if path.exists() and not fresh:
         return path
     if path.exists():
@@ -54,6 +58,9 @@ def checkout_case(case: dict, diff_path: Path, *, fresh: bool = False) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     _git(base, "worktree", "add", "--detach", "--quiet", str(path), case["commit"])
     _git(path, "apply", "--whitespace=nowarn", str(diff_path.resolve()))
+    if hide_tests:
+        _git(path, "rm", "-r", "-q", "-f", "--ignore-unmatch", "tests")
+        shutil.rmtree(path / "tests", ignore_errors=True)
     return path
 
 
