@@ -1,0 +1,49 @@
+$ cd /app && rg "is_collection|is_iterable_but_not_string" -n src && git status --short && nl -ba src/marshmallow/utils.py | sed -n '1,50p'
+
+$ cd /app && nl -ba src/marshmallow/fields.py | sed -n '615,645p;765,840p' && nl -ba src/marshmallow/schema.py | sed -n '408,430p;635,670p' && git show HEAD~1:src/marshmallow/utils.py | nl -ba | sed -n '18,32p'
+
+$ cd /app && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+for kw in ({'only': {'a': 1}}, {'exclude': {'a': 1}}):
+    try:
+        s = Schema.from_dict({'a': fields.String() })(**kw)
+        print(kw, 'accepted', s.fields.keys())
+    except Exception as e: print(kw, type(e).__name__, str(e))
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow import Schema, fields
+for kw in ({'only': {'a': 1}}, {'exclude': {'a': 1}}):
+    try:
+        s = Schema.from_dict({'a': fields.String() })(**kw)
+        print(kw, 'accepted', s.fields.keys())
+    except Exception as e: print(kw, type(e).__name__, str(e))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 30,
+    "severity": "medium",
+    "title": "Mapping inputs now bypass schema option validation",
+    "explanation": "Schema.__init__ uses is_collection to reject invalid only/exclude inputs. After this change, mappings pass that check, so inputs such as only={'a': 1} are silently accepted and treated as the key collection, whereas the prior behavior raises StringNotCollectionError. This breaks the existing validation contract for options typed as string sequences or sets.",
+    "evidence": "    return is_iterable_but_not_string(obj)",
+    "suggested_fix": "Keep mappings excluded from the collection predicate used for validating schema options, or update those option checks to explicitly reject Mapping values while allowing mappings in consumers that need iterable collections."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, fields
+from marshmallow.exceptions import StringNotCollectionError
+
+
+def test_schema_only_rejects_mapping():
+    schema_type = Schema.from_dict({"a": fields.String()})
+    with pytest.raises(StringNotCollectionError):
+        schema_type(only={"a": 1})
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; nl -ba src/marshmallow/utils.py | sed -n '27,31p'; git status --short
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

@@ -1,0 +1,33 @@
+$ cd /app && nl -ba src/marshmallow/validate.py | sed -n '350,395p'; git status --short; git rev-parse --short HEAD; mkdir -p review
+
+$ cd /app && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import validate
+from marshmallow.exceptions import ValidationError
+v=validate.Range(max=5, max_inclusive=True)
+for x in (5, 6):
+ try: print(x, '->', v(x))
+ except ValidationError: print(x, 'rejected')
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow import validate
+from marshmallow.exceptions import ValidationError
+v=validate.Range(max=5, max_inclusive=True)
+for x in (5, 6):
+ try: print(x, '->', v(x))
+ except ValidationError: print(x, 'rejected')
+PY
+mkdir -p /app/review && cat <<'EOF' > /app/review/findings.json
+{"findings":[{"file":"src/marshmallow/validate.py","line":372,"severity":"medium","title":"Inclusive maximum incorrectly rejects the boundary value","explanation":"For `Range(max=5, max_inclusive=True)`, the existing contract accepts 5 and rejects only values greater than 5. This helper uses `value >= self.max` when `max_inclusive` is true, so it rejects 5 with ValidationError. This breaks callers relying on an inclusive upper bound.","evidence":"        return value >= self.max if self.max_inclusive else value > self.max","suggested_fix":"Use `value > self.max if self.max_inclusive else value >= self.max`, preserving the prior comparison."}]}
+EOF
+cat <<'EOF' > /app/review/test_review.py
+import pytest
+from marshmallow import validate
+
+
+def test_range_accepts_inclusive_maximum():
+    validator = validate.Range(max=5, max_inclusive=True)
+    assert validator(5) == 5
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q /app/review/test_review.py; PYTHONPATH=/app/src pytest -q /app/review/test_review.py; 
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

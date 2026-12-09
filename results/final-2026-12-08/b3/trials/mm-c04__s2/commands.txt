@@ -1,0 +1,52 @@
+$ cd /app && git diff HEAD~1 HEAD -- src/marshmallow/utils.py && nl -ba src/marshmallow/utils.py | sed -n '25,42p'; git status --short
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/tmp/base/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Fake(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Fake(2020, 1, 1)
+print(x.tzinfo, is_aware(x))
+PY
+PYTHONPATH=/app/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Fake(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Fake(2020, 1, 1)
+print(x.tzinfo, is_aware(x))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Naive datetime subclasses can be reported as aware",
+    "explanation": "A datetime subclass can override utcoffset() to return a timedelta while retaining tzinfo=None. For example, an instance of class D(datetime.datetime) whose utcoffset returns timedelta(0) is naive by the existing awareness check, which requires tzinfo to be present, but this implementation returns True. This changes is_aware's result for valid datetime inputs.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo-is-not-None guard before calling utcoffset(), so an overridden method cannot make a datetime with no tzinfo appear aware."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+import datetime as dt
+
+from marshmallow.utils import is_aware
+
+
+def test_datetime_without_tzinfo_is_not_aware_even_if_subclass_overrides_utcoffset():
+    class OverriddenOffsetDateTime(dt.datetime):
+        def utcoffset(self):
+            return dt.timedelta(0)
+
+    value = OverriddenOffsetDateTime(2024, 1, 1)
+    assert value.tzinfo is None
+    assert is_aware(value) is False
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

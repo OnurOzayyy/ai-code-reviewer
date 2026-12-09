@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 79,
+    "severity": "medium",
+    "title": "Bytes subclasses can make ensure_text_type return a non-string",
+    "explanation": "The bytes branch now returns the result of a virtual decode() call directly. A bytes subclass can override decode to return a non-string (for example, 42); previously the subsequent str() converted it to a string, but this change leaks the non-string result and violates ensure_text_type's return contract.",
+    "evidence": "        return val.decode(\"utf-8\")",
+    "suggested_fix": "Preserve the conversion for decode results, e.g. return str(val.decode(\"utf-8\")), or retain the prior assignment followed by str(val)."
+  }
+]}

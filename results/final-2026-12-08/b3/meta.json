@@ -1,0 +1,13 @@
+{
+  "config": "b3",
+  "harness": "harbor 0.18.0 (uvx), Docker Desktop 29.3.1 on macOS",
+  "agent": "mini-swe-agent 2.4.6 via sandbox/pinned_agent.py, step_limit 40 (sandbox/agent.yaml)",
+  "model": "openrouter/openai/gpt-6-luna",
+  "reasoning_effort": "low",
+  "attempts_per_case": 3,
+  "job": "workdir/sandbox-jobs/b3-final (not committed; summarized here)",
+  "spend_before_usd": 4.961612345,
+  "spend_after_usd": 5.004393015,
+  "cost_note": "OpenRouter key usage read before and after the job with sandbox/spend.py; nothing else used the key in between.",
+  "network": "public during the agent phase (Harbor allowlist unsupported on this Docker host); commands audited in audit.json"
+}

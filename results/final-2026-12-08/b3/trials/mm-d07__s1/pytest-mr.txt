@@ -1,0 +1,21 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_many_field_errors_are_keyed_by_item_index ________________
+
+    def test_many_field_errors_are_keyed_by_item_index():
+        with pytest.raises(ValidationError) as exc:
+            ItemSchema(many=True).load([{"x": "not-an-integer"}])
+    
+>       assert exc.value.messages == {0: {"x": ["Not a valid integer."]}}
+E       AssertionError: assert {'x': {0: ['N...d integer.']}} == {0: {'x': ['N...d integer.']}}
+E         
+E         Left contains 1 more item:
+E         {'x': {0: ['Not a valid integer.']}}
+E         Right contains 1 more item:
+E         {0: {'x': ['Not a valid integer.']}}
+E         Use -v to get more diff
+
+test_review.py:14: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_many_field_errors_are_keyed_by_item_index - Asser...
+1 failed in 0.06s

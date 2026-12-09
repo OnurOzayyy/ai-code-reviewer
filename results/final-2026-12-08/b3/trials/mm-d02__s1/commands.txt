@@ -1,0 +1,49 @@
+$ cd /app && cat src/marshmallow/class_registry.py && rg 'get_class|register\(' src/marshmallow
+
+$ cd /app && rg -n 'module-qualified|qualified|nested.*string|class_registry' src/marshmallow/fields.py src/marshmallow/schema.py && git show HEAD~1:src/marshmallow/class_registry.py | sed -n '45,120p'; nl -ba src/marshmallow/class_registry.py | sed -n '45,90p'
+
+$ cd /app && mkdir -p review && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, class_registry
+class QualifiedLookupProof(Schema):
+    pass
+for name in ("QualifiedLookupProof", f"{__name__}.QualifiedLookupProof"):
+    try:
+        print(name, class_registry.get_class(name))
+    except Exception as e:
+        print(name, type(e).__name__, str(e))
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow import Schema, class_registry
+class QualifiedLookupProof(Schema):
+    pass
+print(class_registry.get_class(f"{__name__}.QualifiedLookupProof"))
+PY
+nl -ba src/marshmallow/class_registry.py | sed -n '30,48p'
+
+$ cd /app && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/class_registry.py","line":45,"severity":"medium","title":"Qualified schema names are no longer registered","explanation":"A caller that uses the previously supported module-qualified name cannot retrieve an imported schema: after defining a schema, class_registry.get_class(f\"{Schema.__module__}.{Schema.__name__}\") now raises RegistryError instead of returning the class. This also breaks Nested fields configured with such a string. The prior registration added this full path explicitly, and get_class's ambiguity message directs callers to use it.","evidence":"    module = cls.__module__\n    # If the class is already registered; need to check if the entries are","suggested_fix":"Keep registering the class under f\"{cls.__module__}.{classname}\" as well as under its class name, preserving qualified lookup compatibility."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, class_registry
+from marshmallow.exceptions import RegistryError
+
+
+def test_schema_can_be_looked_up_by_module_qualified_name():
+    class QualifiedRegistryLookupSchema(Schema):
+        pass
+
+    qualified_name = (
+        f"{QualifiedRegistryLookupSchema.__module__}."
+        f"{QualifiedRegistryLookupSchema.__name__}"
+    )
+
+    try:
+        resolved = class_registry.get_class(qualified_name)
+    except RegistryError:
+        pytest.fail("module-qualified schema name was not registered")
+
+    assert resolved is QualifiedRegistryLookupSchema
+EOF
+ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

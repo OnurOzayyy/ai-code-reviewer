@@ -1,0 +1,29 @@
+$ cd /app && sed -n '1,200p' src/marshmallow/error_store.py && grep -R "def merge_errors\|ErrorStore" -n src/marshmallow
+
+$ cd /app && grep -R "store_error(" -n src/marshmallow && git -C /app worktree add /tmp/base HEAD~1 >/dev/null && nl -ba src/marshmallow/error_store.py | sed -n '15,30p'
+
+$ cd /app && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], 'name', index=2); print(s.errors)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], 'name', index=2); print(s.errors)
+PY
+mkdir -p /app/review
+cat > /app/review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/error_store.py","line":24,"severity":"medium","title":"Indexed field errors are nested under the wrong keys","explanation":"When store_error receives a field error with an index, such as messages=['bad'], field_name='name', index=2, this order wraps the messages in the index mapping before the field mapping. The result is {'name': {2: ['bad']}} rather than the prior {'2': {'name': ['bad']}} structure. Schema.load(many=True) relies on the index being the outer key, so callers lose the per-item error structure expected by the existing contract.","evidence":"        if index is not None:\n            messages = {index: messages}\n        if field_name != SCHEMA or not isinstance(messages, dict):\n            messages = {field_name: messages}","suggested_fix":"Keep the field/schema wrapping before index wrapping, or otherwise ensure indexed field errors retain the index as the outermost mapping."}]}
+EOF
+cat > /app/review/test_review.py <<'EOF'
+from marshmallow.error_store import ErrorStore
+
+
+def test_indexed_field_error_keeps_index_as_outer_key():
+    store = ErrorStore()
+    store.store_error(["bad"], field_name="name", index=2)
+    assert store.errors == {2: {"name": ["bad"]}}
+EOF
+PYTHONPATH=/app/src pytest -q /app/review/test_review.py || true
+PYTHONPATH=/tmp/base/src pytest -q /app/review/test_review.py
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

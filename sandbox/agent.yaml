@@ -1,0 +1,9 @@
+# mini-swe-agent settings for B3, layered on its built-in config (mini.yaml).
+# Same model settings as B0-B2: low reasoning effort through OpenRouter.
+agent:
+  step_limit: 40
+model:
+  model_kwargs:
+    extra_body:
+      reasoning:
+        effort: low

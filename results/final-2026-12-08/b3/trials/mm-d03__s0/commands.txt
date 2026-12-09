@@ -1,0 +1,51 @@
+$ cd /app && git status --short && git diff HEAD~1 HEAD -- src/marshmallow/schema.py && grep -R "valid_data" -n src/marshmallow | head -40 && nl -ba src/marshmallow/schema.py | sed -n '500,535p' && ls -la review 2>/dev/null || true
+
+$ cd /app && nl -ba src/marshmallow/schema.py | sed -n '640,720p;900,950p' && grep -R "_call_and_store" -n src/marshmallow/schema.py
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class S(Schema):
+ x=fields.Integer()
+try: S().load({'x':'bad'})
+except ValidationError as e: print('new',repr(e.valid_data))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class S(Schema):
+ x=fields.Integer()
+try: S().load({'x':'bad'})
+except ValidationError as e: print('old',repr(e.valid_data))
+PY
+
+$ cd /app && mkdir -p review && cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, ValidationError, fields
+
+
+def test_invalid_field_without_valid_data_is_omitted_from_partial_result():
+    class Example(Schema):
+        count = fields.Integer()
+
+    with pytest.raises(ValidationError) as exc_info:
+        Example().load({"count": "not-an-integer"})
+
+    # Invalid fields without their own valid_data must not appear as None.
+    assert exc_info.value.valid_data == {}
+EOF
+cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/schema.py",
+    "line": 527,
+    "severity": "medium",
+    "title": "Invalid fields without valid_data are added as None",
+    "explanation": "When a field raises ValidationError without setting valid_data (for example, loading {\"count\": \"not-an-integer\"} into an Integer field), error.valid_data is None. Returning that value makes _deserialize insert the field with value None into the resulting partial data. Before this change the fallback to missing omitted the invalid field, so ValidationError.valid_data changes from {} to {'count': None}.",
+    "evidence": "            return error.valid_data",
+    "suggested_fix": "Preserve the missing fallback for None, e.g. return error.valid_data or missing, or more precisely return missing when error.valid_data is None while preserving any other valid falsey value."
+  }
+]}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; echo "old_status=$old new_status=$new"; test "$old" -eq 0 && test "$new" -ne 0
+
+$ cd /app && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

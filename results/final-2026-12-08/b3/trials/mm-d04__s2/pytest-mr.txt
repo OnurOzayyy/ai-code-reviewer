@@ -1,0 +1,29 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________ test_range_accepts_inclusive_maximum _____________________
+
+    def test_range_accepts_inclusive_maximum():
+        validator = validate.Range(max=5, max_inclusive=True)
+>       assert validator(5) == 5
+               ^^^^^^^^^^^^
+
+test_review.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <Range(min=None, max=5, min_inclusive=True, max_inclusive=True, error=None)>
+value = 5
+
+    def __call__(self, value: _T) -> _T:
+        if self._below_min(value):
+            message = self.message_min if self.max is None else self.message_all
+            raise ValidationError(self._format_error(value, message))
+    
+        if self._above_max(value):
+            message = self.message_max if self.min is None else self.message_all
+>           raise ValidationError(self._format_error(value, message))
+E           marshmallow.exceptions.ValidationError: Must be less than or equal to 5.
+
+/tests/versions/mr/marshmallow/validate.py:381: ValidationError
+=========================== short test summary info ============================
+FAILED test_review.py::test_range_accepts_inclusive_maximum - marshmallow.exc...
+1 failed in 0.07s

@@ -1,0 +1,48 @@
+$ cd /app && sed -n '490,535p' src/marshmallow/schema.py && grep -R "valid_data" -n src/marshmallow | head -50 && git status --short && git rev-parse HEAD~1
+
+$ cd /app && nl -ba src/marshmallow/schema.py | sed -n '600,715p;900,950p' && sed -n '1,65p' src/marshmallow/exceptions.py && mkdir -p /app/review
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class Bad(fields.Field):
+ def _deserialize(self, value, attr, data, **kwargs): raise ValidationError('bad')
+class S(Schema): x=Bad()
+try: S().load({'x':'v'})
+except ValidationError as e: print(repr(e.valid_data))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class Bad(fields.Field):
+ def _deserialize(self, value, attr, data, **kwargs): raise ValidationError('bad')
+class S(Schema): x=Bad()
+try: S().load({'x':'v'})
+except ValidationError as e: print(repr(e.valid_data))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/schema.py","line":527,"severity":"medium","title":"Missing valid_data now inserts an invalid field as None","explanation":"A field that raises ValidationError without specifying valid_data has valid_data=None. Previously this returned the missing sentinel, so _deserialize omitted the failed field from the exception's partial valid_data. Returning None causes _deserialize to store that field with a None value. For example, a schema with a custom field whose _deserialize raises ValidationError('bad') on input {'x': 'v'} now raises a ValidationError whose valid_data is {'x': None}, whereas before it was {}.","evidence":"            return error.valid_data","suggested_fix":"Preserve the missing sentinel for absent valid_data, e.g. return error.valid_data or missing; alternatively use an explicit None check if falsey but meaningful valid_data must be preserved."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, ValidationError, fields
+
+
+class AlwaysInvalid(fields.Field):
+    def _deserialize(self, value, attr, data, **kwargs):
+        raise ValidationError("bad")
+
+
+class ExampleSchema(Schema):
+    x = AlwaysInvalid()
+
+
+def test_field_without_valid_data_is_omitted_from_partial_valid_data():
+    with pytest.raises(ValidationError) as exc:
+        ExampleSchema().load({"x": "v"})
+
+    assert exc.value.valid_data == {}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; echo BASE:$?; PYTHONPATH=/app/src pytest -q review/test_review.py; echo MR:$?; cat review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

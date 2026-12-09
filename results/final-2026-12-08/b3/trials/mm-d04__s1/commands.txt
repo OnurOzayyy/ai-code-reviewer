@@ -1,0 +1,40 @@
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import validate, ValidationError
+for incl in (True, False):
+    r=validate.Range(max=10, max_inclusive=incl)
+    for x in (10, 11):
+        try: r(x); result='ok'
+        except ValidationError: result='invalid'
+        print(incl, x, result)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import validate, ValidationError
+for incl in (True, False):
+    r=validate.Range(max=10, max_inclusive=incl)
+    for x in (10, 11):
+        try: r(x); result='ok'
+        except ValidationError: result='invalid'
+        print(incl, x, result)
+PY
+nl -ba src/marshmallow/validate.py | sed -n '358,390p'
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/validate.py","line":372,"severity":"medium","title":"Max inclusivity is reversed","explanation":"For a Range(max=10, max_inclusive=True), the helper marks 10 and every value above it as above the maximum, rejecting the inclusive boundary. For max_inclusive=False, it instead accepts 10. This reverses the documented contract at the boundary and changes behavior from the prior implementation.","evidence":"        return value >= self.max if self.max_inclusive else value > self.max","suggested_fix":"Use `value > self.max if self.max_inclusive else value >= self.max`, matching the previous comparisons."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import ValidationError, validate
+
+
+def test_inclusive_maximum_accepts_boundary():
+    assert validate.Range(max=10, max_inclusive=True)(10) == 10
+
+
+def test_exclusive_maximum_rejects_boundary():
+    with pytest.raises(ValidationError):
+        validate.Range(max=10, max_inclusive=False)(10)
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; printf 'old=%s new=%s\n' "$old" "$new"; cat review/findings.json; 
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

@@ -1,0 +1,37 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_inclusive_max_accepts_the_boundary ____________________
+
+    def test_inclusive_max_accepts_the_boundary():
+>       assert Range(max=5, max_inclusive=True)(5) == 5
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:8: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <Range(min=None, max=5, min_inclusive=True, max_inclusive=True, error=None)>
+value = 5
+
+    def __call__(self, value: _T) -> _T:
+        if self._below_min(value):
+            message = self.message_min if self.max is None else self.message_all
+            raise ValidationError(self._format_error(value, message))
+    
+        if self._above_max(value):
+            message = self.message_max if self.min is None else self.message_all
+>           raise ValidationError(self._format_error(value, message))
+E           marshmallow.exceptions.ValidationError: Must be less than or equal to 5.
+
+/tests/versions/mr/marshmallow/validate.py:381: ValidationError
+___________________ test_exclusive_max_rejects_the_boundary ____________________
+
+    def test_exclusive_max_rejects_the_boundary():
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+test_review.py:12: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_inclusive_max_accepts_the_boundary - marshmallow....
+FAILED test_review.py::test_exclusive_max_rejects_the_boundary - Failed: DID ...
+2 failed in 0.07s

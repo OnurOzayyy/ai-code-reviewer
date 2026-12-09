@@ -1,0 +1,13 @@
+$ cd /app && git status --short && nl -ba src/marshmallow/utils.py | sed -n '75,100p' && git show HEAD~1:src/marshmallow/utils.py | sed -n '75,100p' && mkdir -p /app/review && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.utils import pluck
+class K:
+    def __hash__(self): return 1
+    def __eq__(self, other): return True
+for data, key in [([], []), ([{'x': 1}], 'x'), ([{'x': 1}], K())]:
+    try: print(pluck(data, key))
+    except Exception as e: print(type(e).__name__, str(e))
+PY
+
+$ mkdir -p /app/review && printf '{"findings": []}\n' > /app/review/findings.json && rm -f /app/review/test_review.py && cat /app/review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

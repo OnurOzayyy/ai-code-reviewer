@@ -1,0 +1,28 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_from_timestamp_rejects_booleans[True] __________________
+
+value = True
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_from_timestamp_rejects_booleans(value):
+>       with pytest.raises(ValueError, match="Not a valid POSIX timestamp"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+test_review.py:8: Failed
+_________________ test_from_timestamp_rejects_booleans[False] __________________
+
+value = False
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_from_timestamp_rejects_booleans(value):
+>       with pytest.raises(ValueError, match="Not a valid POSIX timestamp"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+test_review.py:8: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_from_timestamp_rejects_booleans[True] - Failed: D...
+FAILED test_review.py::test_from_timestamp_rejects_booleans[False] - Failed: ...
+2 failed in 0.07s

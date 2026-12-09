@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/schema.py",
+    "line": 527,
+    "severity": "medium",
+    "title": "Invalid fields without valid_data are added as None",
+    "explanation": "When a field raises ValidationError without setting valid_data (for example, loading {\"count\": \"not-an-integer\"} into an Integer field), error.valid_data is None. Returning that value makes _deserialize insert the field with value None into the resulting partial data. Before this change the fallback to missing omitted the invalid field, so ValidationError.valid_data changes from {} to {'count': None}.",
+    "evidence": "            return error.valid_data",
+    "suggested_fix": "Preserve the missing fallback for None, e.g. return error.valid_data or missing, or more precisely return missing when error.valid_data is None while preserving any other valid falsey value."
+  }
+]}

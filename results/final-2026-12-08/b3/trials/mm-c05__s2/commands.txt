@@ -1,0 +1,56 @@
+$ cd /app && git status --short && nl -ba src/marshmallow/utils.py | sed -n '68,84p' && python - <<'PY'
+class B(bytes):
+    def decode(self, *args, **kwargs):
+        return 42
+b = B(b'x')
+print(type(b.decode('utf-8')), b.decode('utf-8'))
+PY
+
+
+$ cd /app && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && mkdir -p review && cat <<'EOF' > /tmp/check_ensure_text.py
+from marshmallow.utils import ensure_text_type
+
+class BytesWithNonTextDecode(bytes):
+    def decode(self, encoding="utf-8", errors="strict"):
+        return 123
+
+result = ensure_text_type(BytesWithNonTextDecode(b"ignored"))
+assert result == "123"
+assert isinstance(result, str)
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src python /tmp/check_ensure_text.py && (PYTHONPATH=/app/src python /tmp/check_ensure_text.py || true) && cat <<'EOF' > review/test_review.py
+from marshmallow.utils import ensure_text_type
+
+
+def test_bytes_subclass_decode_result_is_coerced_to_text():
+    class BytesWithNonTextDecode(bytes):
+        def decode(self, encoding="utf-8", errors="strict"):
+            return 123
+
+    result = ensure_text_type(BytesWithNonTextDecode(b"ignored"))
+    assert result == "123"
+    assert isinstance(result, str)
+EOF
+cat <<'EOF' > review/findings.json
+{"findings": [
+  {"file": "src/marshmallow/utils.py", "line": 79, "severity": "low", "title": "Preserve string coercion for bytes subclasses", "explanation": "A bytes subclass may override decode() to return a non-string. For example, ensure_text_type(BytesSubclass(b'ignored')) where decode returns 123 returned the string '123' before this change but now returns the integer 123, breaking the function's str return contract and callers expecting text.", "evidence": "        return val.decode(\"utf-8\")", "suggested_fix": "Keep the final str() coercion for the decoded value (for example, assign val = val.decode(\"utf-8\") and then return str(val))."}
+]}
+EOF
+pytest -q review/test_review.py
+
+$ cd /app && grep -n -A4 'def ensure_text_type' /tmp/marshmallow-base/src/marshmallow/utils.py && PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+import marshmallow.utils
+print(marshmallow.utils.__file__)
+class B(bytes):
+ def decode(self,*a,**k): return 123
+print(marshmallow.utils.ensure_text_type(B(b'x')))
+PY
+
+$ cd /app && sed -n '1,25p' /tmp/marshmallow-base/src/marshmallow/utils.py && PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow.utils import ensure_text_type
+class B(bytes):
+ def decode(self,*a,**k): return 123
+x=ensure_text_type(B(b'x')); print(repr(x),type(x))
+PY
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

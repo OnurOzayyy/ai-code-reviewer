@@ -1,0 +1,43 @@
+$ cd /app && git diff HEAD~1 HEAD -- src/marshmallow/fields.py && nl -ba src/marshmallow/fields.py | sed -n '290,360p'; grep -R "def _serialize" -n src/marshmallow/fields.py
+
+$ cd /app && sed -n '400,450p' src/marshmallow/fields.py; sed -n '590,635p' src/marshmallow/fields.py; sed -n '750,790p' src/marshmallow/fields.py; sed -n '880,915p' src/marshmallow/fields.py; grep -n "missing_" src/marshmallow/fields.py
+
+$ cd /app && sed -n '2020,2150p' src/marshmallow/fields.py; grep -R "dump_default.*missing\|missing_" -n src/marshmallow/schema.py
+
+$ cd /app && grep -R "serialize(attr\|field.serialize\|missing_" -n src/marshmallow/schema.py | head -30; git worktree add -q /tmp/base HEAD~1; PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema): x=fields.String()
+print(S().dump({}))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema): x=fields.String()
+print(S().dump({}))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/fields.py",
+    "line": 338,
+    "severity": "medium",
+    "title": "Missing fields are included in serialized output",
+    "explanation": "When an attribute is absent and dump_default is not set, value remains the missing sentinel. For a normal String field, _serialize passes that sentinel through, so Schema.dump({}) now returns {'x': missing} instead of omitting x as it did before. This leaks the internal missing sentinel into output and changes the established omission behavior.",
+    "evidence": "        return self._serialize(value, attr, obj, **kwargs)",
+    "suggested_fix": "Preserve the missing-value early return in Field.serialize for the generic case, or otherwise ensure the schema omits a field when _serialize returns missing_."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+from marshmallow import Schema, fields
+
+
+def test_missing_attribute_without_dump_default_is_omitted():
+    class ExampleSchema(Schema):
+        value = fields.String()
+
+    assert ExampleSchema().dump({}) == {}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

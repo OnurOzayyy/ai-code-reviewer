@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 41,
+    "severity": "medium",
+    "title": "Boolean values are now accepted as POSIX timestamps",
+    "explanation": "For True and False, float(value) succeeds and produces 1.0 and 0.0, so from_timestamp now returns datetimes rather than raising the documented invalid-timestamp ValueError. Callers passing booleans as invalid data can therefore silently deserialize them as timestamps.",
+    "evidence": "    value = float(value)",
+    "suggested_fix": "Retain an explicit boolean rejection before converting value with float()."
+  }
+]}

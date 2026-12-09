@@ -1,0 +1,50 @@
+$ cd /app && git status --short && git diff HEAD~1 HEAD -- src/marshmallow/utils.py && nl -ba src/marshmallow/utils.py | sed -n '26,42p' && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null 2>&1 || true && PYTHONPATH=/app/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Custom(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Custom(2020, 1, 1)
+print(x.tzinfo, x.utcoffset(), is_aware(x))
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Custom(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Custom(2020, 1, 1)
+print(x.tzinfo, x.utcoffset(), is_aware(x))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Treats naive datetime subclasses as aware when utcoffset is overridden",
+    "explanation": "A datetime subclass can override utcoffset() independently of tzinfo. For example, a subclass with tzinfo=None whose utcoffset() returns datetime.timedelta(0) was classified as not aware before this change, but this implementation returns True. A datetime is only aware when it has tzinfo and a non-None offset, so this can cause callers to accept a naive datetime as timezone-aware.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo check and query the tzinfo object's utcoffset(datetime), e.g. return datetime.tzinfo is not None and datetime.tzinfo.utcoffset(datetime) is not None."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+import datetime as dt
+
+from marshmallow.utils import is_aware
+
+
+def test_datetime_subclass_without_tzinfo_is_not_aware():
+    class NaiveDatetimeWithOverriddenOffset(dt.datetime):
+        def utcoffset(self):
+            return dt.timedelta(0)
+
+    value = NaiveDatetimeWithOverriddenOffset(2024, 1, 1)
+    assert value.tzinfo is None
+    assert is_aware(value) is False
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; printf 'old=%s new=%s\n' "$old" "$new"; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

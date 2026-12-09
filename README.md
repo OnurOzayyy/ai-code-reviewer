@@ -9,6 +9,7 @@ The configurations share one model, one system prompt, one set of review rules a
 | **B0** diff-only | the diff, title, description, rules | single LLM call | done |
 | **B1** fixed retrieval | B0 + changed files or functions + callers found by `git grep`, under a token budget | workflow: retrieve, then review | done |
 | **B2** agentic retrieval | B0 + read-only tools (`search_code`, `read_file`, `list_dir`) chosen by the model | agent (ReAct loop) | done |
+| **B3** sandboxed agent | B0's inputs + a shell in a Docker container; must prove each finding with a test | general shell agent (mini-swe-agent) run with Harbor | done |
 
 Every finding is then checked by code, not by the model (CRITIC-style): does the file exist, is the line in range, and does the quoted evidence appear near it?
 
@@ -72,6 +73,31 @@ A finding detects a defect when it cites the defect's file and a line within 3 l
 | Tool calls, stops at a limit | B2: tool calls per review, and the share of reviews that ended at the step or context budget instead of answering on their own; for `b2-explore`, also the share that answered before the required tool calls |
 | Tokens, cost, latency | per review |
 
+## B3: the sandboxed reviewer (Harbor)
+
+B0-B2 cannot run code. B3 asks what changes when the reviewer can. `sandbox/make_tasks.py` packages each case as a [Harbor](https://harborframework.com) task: a Docker image with marshmallow 4.3.1 (`HEAD~1`) and the merge request committed on top (`HEAD`), with the repository's test suite removed, because it is the answer key. A general shell agent (mini-swe-agent, same model and reasoning effort, at most 40 commands) gets the same rules, merge request and diff. It must write `/app/review/findings.json` in the B0-B2 format, plus a pytest file with a test for each finding that **passes before the change and fails on it**. The verifier (`sandbox/verifier.py`) runs that file against clean copies of both versions that the agent cannot touch.
+
+Needs Docker and an OpenRouter key in `.env`. A full run is 42 trials (14 cases x 3) and took about 80 minutes:
+
+```sh
+uv run python -m sandbox.make_tasks                      # workdir/sandbox-tasks/<case>/
+set -a; . ./.env; set +a; export PYTHONPATH=$PWD
+uvx --python 3.12 --from harbor==0.18.0 harbor run -p workdir/sandbox-tasks \
+    --agent-import-path sandbox.pinned_agent:MiniSweAgent -m openrouter/openai/gpt-6-luna \
+    --ak config_file=sandbox/agent.yaml -k 3 -n 4 -o workdir/sandbox-jobs --job-name b3 -y
+uv run python -m sandbox.summarize workdir/sandbox-jobs/b3 results/<run>   # writes results/<run>/b3/
+```
+
+The committed B3 run is in `results/final-2026-12-08/b3/`: `results.jsonl` (one row per trial), `trials/<case>__s<seed>/` (the agent's findings and tests, the verifier's per-test outcomes, and every shell command it ran), `audit.json` and `meta.json`. The agent needs the network for the model API. Harbor can restrict a container to one host, but not on Docker Desktop for macOS, whose kernel lacks `CONFIG_NFT_FIB_INET`. So the instruction forbids downloading marshmallow, and `sandbox.summarize` flags every command that could have reached the network (`audit.json`).
+
+## LocAgent graph retrieval (no model calls)
+
+`evaluation/locagent_reach.py` asks whether a code graph would have reached the evidence. It builds [LocAgent](https://github.com/gersteinlab/LocAgent)'s dependency graph for each defect case and walks its `invokes` edges two hops in both directions from the changed functions. It then reports whether the reached code covers a labeled evidence span, next to B1 and the agents. LocAgent is not a dependency: run it with a Python that has `networkx` and a LocAgent checkout (commit `4935b55` was used). The output is committed as `results/final-2026-12-08/locagent_reach.json`.
+
+```sh
+path/to/python -m evaluation.locagent_reach --locagent path/to/LocAgent --run results/final-2026-12-08
+```
+
 ## Paper
 
 `paper/final.pdf` is the final report. Every number in it comes from the committed run, so it rebuilds without model calls:
@@ -90,7 +116,8 @@ reviewer/      llm.py (OpenRouter client, cache, ledger, budget)  diffs.py  find
                retrieval.py (B1)  agent.py (B2: tools and loop)  verify.py (citation check)
                prompts.py  pipeline.py  __main__.py (CLI)
 bench/         build_cases.py (case specs)  cases/  repos.py (pinned repos, worktrees)  validate.py
-evaluation/    run.py  grade.py
+evaluation/    run.py  grade.py  locagent_reach.py (graph retrieval, no model)
+sandbox/       B3 with Harbor: make_tasks.py  verifier.py  summarize.py  pinned_agent.py  agent.yaml
 rules/         review_rules.md (the repository rules every configuration receives)
 tests/         deterministic tests with a scripted model
 paper/         final.tex (the final report), make_tables.py (its tables and numbers), final.pdf
@@ -99,5 +126,6 @@ paper/         final.tex (the final report), make_tables.py (its tables and numb
 ## Safety
 
 - **Read-only.** The reviewer prints findings. It never posts merge-request comments, edits files or runs the code under review. B2's tools can only read: paths are resolved and must stay inside the checkout, `.git` is off limits, and no tool runs repository code.
+- **B3 runs code only in a container.** The sandboxed agent executes repository code and its own tests inside a throwaway Docker container, never on the host, and it posts nothing. Its network is not restricted on macOS (see above), so its commands are audited.
 - **Untrusted input.** The diff, the description and repository code (including B2's tool results) are placed inside tagged blocks, and the system prompt says to treat them as data, not instructions.
 - **Data.** Only public, pinned open-source repositories are sent to the model provider (OpenRouter). No private or employer code is used, and `.env` is gitignored.

@@ -1,0 +1,77 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_schema_can_be_looked_up_by_module_qualified_name _____________
+
+classname = 'test_review.QualifiedRegistryLookupSchema', all = False
+
+    def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | SchemaType:  # noqa: A002
+        """Retrieve a class from the registry.
+    
+        :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found
+            or if there are multiple entries for the given class name.
+        """
+        try:
+>           classes = _registry[classname]
+                      ^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'test_review.QualifiedRegistryLookupSchema'
+
+/tests/versions/mr/marshmallow/class_registry.py:75: KeyError
+
+The above exception was the direct cause of the following exception:
+
+    def test_schema_can_be_looked_up_by_module_qualified_name():
+        class QualifiedRegistryLookupSchema(Schema):
+            pass
+    
+        qualified_name = (
+            f"{QualifiedRegistryLookupSchema.__module__}."
+            f"{QualifiedRegistryLookupSchema.__name__}"
+        )
+    
+        try:
+>           resolved = class_registry.get_class(qualified_name)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+classname = 'test_review.QualifiedRegistryLookupSchema', all = False
+
+    def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | SchemaType:  # noqa: A002
+        """Retrieve a class from the registry.
+    
+        :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found
+            or if there are multiple entries for the given class name.
+        """
+        try:
+            classes = _registry[classname]
+        except KeyError as error:
+>           raise RegistryError(
+                f"Class with name {classname!r} was not found. You may need "
+                "to import the class."
+            ) from error
+E           marshmallow.exceptions.RegistryError: Class with name 'test_review.QualifiedRegistryLookupSchema' was not found. You may need to import the class.
+
+/tests/versions/mr/marshmallow/class_registry.py:77: RegistryError
+
+During handling of the above exception, another exception occurred:
+
+    def test_schema_can_be_looked_up_by_module_qualified_name():
+        class QualifiedRegistryLookupSchema(Schema):
+            pass
+    
+        qualified_name = (
+            f"{QualifiedRegistryLookupSchema.__module__}."
+            f"{QualifiedRegistryLookupSchema.__name__}"
+        )
+    
+        try:
+            resolved = class_registry.get_class(qualified_name)
+        except RegistryError:
+>           pytest.fail("module-qualified schema name was not registered")
+E           Failed: module-qualified schema name was not registered
+
+test_review.py:19: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_schema_can_be_looked_up_by_module_qualified_name
+1 failed in 0.07s

@@ -1,0 +1,40 @@
+$ cd /app && nl -ba src/marshmallow/utils.py | sed -n '32,55p'; git status --short; git worktree add --detach /tmp/base HEAD~1 >/dev/null 2>&1 || true; PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.utils import from_timestamp
+for x in (True, False):
+    try: print(repr(x), from_timestamp(x))
+    except Exception as e: print(repr(x), type(e).__name__, str(e))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow.utils import from_timestamp
+for x in (True, False):
+    try: print(repr(x), from_timestamp(x))
+    except Exception as e: print(repr(x), type(e).__name__, str(e))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 41,
+    "severity": "medium",
+    "title": "Boolean values are now accepted as POSIX timestamps",
+    "explanation": "For True and False, float(value) succeeds and produces 1.0 and 0.0, so from_timestamp now returns datetimes rather than raising the documented invalid-timestamp ValueError. Callers passing booleans as invalid data can therefore silently deserialize them as timestamps.",
+    "evidence": "    value = float(value)",
+    "suggested_fix": "Retain an explicit boolean rejection before converting value with float()."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow.utils import from_timestamp
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_from_timestamp_rejects_booleans(value):
+    with pytest.raises(ValueError, match="Not a valid POSIX timestamp"):
+        from_timestamp(value)
+EOF
+PYTHONPATH=/app/src pytest -q review/test_review.py; new_status=$?; PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; base_status=$?; printf 'new_status=%s base_status=%s\n' "$new_status" "$base_status"; git status --short; exit 0
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

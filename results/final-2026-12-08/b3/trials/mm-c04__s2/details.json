@@ -1,0 +1,17 @@
+{
+  "case_id": "mm-c04",
+  "kind": "clean",
+  "findings_file": true,
+  "forbidden": [],
+  "base": {
+    "test_review::test_datetime_without_tzinfo_is_not_aware_even_if_subclass_overrides_utcoffset": "passed"
+  },
+  "mr": {
+    "test_review::test_datetime_without_tzinfo_is_not_aware_even_if_subclass_overrides_utcoffset": "failed"
+  },
+  "mr_collection_error": false,
+  "demonstrating": [
+    "test_review::test_datetime_without_tzinfo_is_not_aware_even_if_subclass_overrides_utcoffset"
+  ],
+  "reward": 0.0
+}

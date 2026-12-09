@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 127,
+    "severity": "medium",
+    "title": "TypeError from item lookup no longer falls back to attributes",
+    "explanation": "For an object with __getitem__ that rejects string keys with TypeError, get_value previously fell back to getattr as its documented contract specifies. For example, get_value([], \"append\") now raises TypeError rather than returning the list's append method. This breaks attribute access for sequence-like objects and other custom containers where item lookup rejects the requested key type.",
+    "evidence": "    except (KeyError, IndexError):",
+    "suggested_fix": "Preserve the attribute fallback for TypeError (for example, catch (KeyError, IndexError, TypeError)); if the goal is to expose bugs from custom __getitem__, distinguish built-in unsupported-key errors without breaking documented attribute fallback."
+  }
+]}

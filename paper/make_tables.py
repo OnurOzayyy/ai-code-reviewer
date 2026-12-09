@@ -28,16 +28,21 @@ hand = json.loads((run / "hand_check.json").read_text())
 cases = {c["id"]: c for c in load_cases(meta["cases"])}
 
 CFGS = ["b0", "b1", "b2", "b2-nomask", "b2-explore"]
-NAMES = {"b0": "B0", "b1": "B1", "b2": "B2", "b2-nomask": "B2-nomask", "b2-explore": "B2-explore"}
-MACRO = {"b0": "Bzero", "b1": "Bone", "b2": "Btwo", "b2-nomask": "Btwonomask", "b2-explore": "Btwoexplore"}  # TeX names: letters only
+NAMES = {"b0": "B0", "b1": "B1", "b2": "B2", "b2-nomask": "B2-nomask", "b2-explore": "B2-explore", "b3": "B3"}
+MACRO = {"b0": "Bzero", "b1": "Bone", "b2": "Btwo", "b2-nomask": "Btwonomask", "b2-explore": "Btwoexplore",
+         "b3": "Bthree"}  # TeX names: letters only
 SEEDS = sorted({r["seed"] for r in rows})
 DEFECTS = sorted(c for c in cases if cases[c]["kind"] == "defect")
 CLEANS = sorted(c for c in cases if cases[c]["kind"] == "clean")
 CTX = {c: cases[c]["context_needed"] for c in DEFECTS}
 
+# B3 (sandboxed agent, run with Harbor) is stored separately: run/b3/results.jsonl, run/b3/meta.json.
+b3_rows = [json.loads(line) for line in (run / "b3" / "results.jsonl").read_text().splitlines() if line.strip()]
+b3_meta = json.loads((run / "b3" / "meta.json").read_text())
+
 overrides = {(o["case_id"], o["config"], o["seed"]): o for o in hand["overrides"]}
 for (cid, cfg, seed), o in overrides.items():
-    r = next(r for r in rows if (r["case_id"], r["config"], r["seed"]) == (cid, cfg, seed))
+    r = next(r for r in rows + b3_rows if (r["case_id"], r["config"], r["seed"]) == (cid, cfg, seed))
     assert grade_row(r, cases[cid])["detected"] == o["auto"], f"stale hand check for {cid} {cfg} s{seed}"
 
 # Per review: automatic and hand-checked detection, evidence in context.
@@ -51,6 +56,16 @@ for r in rows:
                     "ev": g["evidence_in_context"], "row": r}
     else:
         rec[key] = {"fa": g["false_alarm"], "row": r}
+for r in b3_rows:
+    g = grade_row(r, cases[r["case_id"]])
+    key = (r["case_id"], "b3", r["seed"])
+    proven = bool(r["demonstrating"])
+    if cases[r["case_id"]]["kind"] == "defect":
+        auto = g["detected"]
+        h = overrides[key]["hand"] if key in overrides else auto
+        rec[key] = {"auto": auto, "hand": h, "proven": proven, "both": h and proven, "ev": None, "row": r}
+    else:
+        rec[key] = {"fa": g["false_alarm"], "fa_proven": proven, "row": r}
 
 
 def rate(cfg, key, ids, seed):
@@ -111,7 +126,7 @@ CTX_SHORT = {"local": "local", "same_file": "same", "cross_file": "cross"}
 lines = []
 for d in DEFECTS:
     cells = []
-    for c in CFGS:
+    for c in CFGS + ["b3"]:
         h = sum(rec[(d, c, s)]["hand"] for s in SEEDS)
         a = sum(rec[(d, c, s)]["auto"] for s in SEEDS)
         cells.append(f"{h}" + (f"{{\\scriptsize ({a})}}" if a != h else ""))
@@ -159,7 +174,7 @@ def bar(cfg, values):
 
 fig = [
     "\\addplot+[error bars/.cd, y dir=both, y explicit] coordinates {"
-    + " ".join(bar(c, per_seed(c, "hand", DEFECTS)) for c in CFGS) + "};",
+    + " ".join(bar(c, per_seed(c, "hand", DEFECTS)) for c in CFGS + ["b3"]) + "};",
     "\\addplot+[error bars/.cd, y dir=both, y explicit] coordinates {"
     + " ".join(bar(c, metrics[c]["evidence_in_context"]) for c in CFGS[1:]) + "};",
 ]
@@ -198,8 +213,60 @@ macro("nSeeds", str(len(SEEDS)))
 macro("nReviewsPerCfg", str((len(DEFECTS) + len(CLEANS)) * len(SEEDS)))
 macro("totalCost", f"\\${sum(r['cost_usd'] for r in rows):.2f}")
 macro("nOverrides", str(len(overrides)))
+WORDS = {n: w for n, w in enumerate("Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve".split())}
+macro("nWrongTriggerWord", WORDS[sum(1 for o in overrides.values() if o["auto"] and not o["hand"])])
 macro("nHandChecked", str(sum(len(r["findings"]) for (cid, *_), x in rec.items() if cid in DEFECTS for r in [x["row"]])))
+
+# ---- B3: the sandboxed agent, next to the two agents it is closest to ---------------------
+b3_n = len(b3_rows)
+b3_cost = (b3_meta["spend_after_usd"] - b3_meta["spend_before_usd"]) / b3_n
+b3_mean = lambda key: statistics.mean(r[key] for r in b3_rows if r[key] is not None)
+lines = []
+row(f"Detection, hand-checked ({len(DEFECTS)} defects)", [pct_range(per_seed(c, "hand", DEFECTS)) for c in ("b2", "b2-explore", "b3")])
+row("Proven by a test (passes before, fails after)", ["--", "--", pct_range(per_seed("b3", "proven", DEFECTS))])
+row("Detected and proven", ["--", "--", pct_range(per_seed("b3", "both", DEFECTS))])
+row(f"Detected in all {len(SEEDS)} samples, hand-checked",
+    [f"{100 * sum(all(rec[(d, c, s)]['hand'] for s in SEEDS) for d in DEFECTS) / len(DEFECTS):.0f}\\%" for c in ("b2", "b2-explore", "b3")])
+row(f"False alarm on clean ({len(CLEANS)}), any finding", [pct_range(per_seed(c, "fa", CLEANS)) for c in ("b2", "b2-explore", "b3")])
+row("Clean reviews with a passing-then-failing test", ["--", "--", f"{sum(rec[(d, 'b3', s)]['fa_proven'] for d in CLEANS for s in SEEDS)} of {len(CLEANS) * len(SEEDS)}"])
+row("Tool or shell calls per review", [f"{statistics.mean(metrics[c]['steps']):.1f}" for c in ("b2", "b2-explore")] + [f"{b3_mean('steps'):.1f}"])
+row("Input tokens per review", [f"{statistics.mean(metrics[c]['input_tokens']):,.0f}" for c in ("b2", "b2-explore")] + [f"{b3_mean('input_tokens'):,.0f}"])
+row("Cost per review (USD)", [f"{statistics.mean(metrics[c]['cost_usd']):.4f}" for c in ("b2", "b2-explore")] + [f"{b3_cost:.4f}"])
+row("Time per review (s)", [f"{statistics.mean(metrics[c]['latency_s']):.1f}" for c in ("b2", "b2-explore")] + [f"{b3_mean('latency_s'):.0f}"])
+(out_dir / "tables" / "b3.tex").write_text("\n".join(lines) + "\n")
+
+key = MACRO["b3"]
+n_b3_samples = len(DEFECTS) * len(SEEDS)
+macro(f"det{key}", f"{100 * hits('b3') / n_b3_samples:.0f}\\%")
+macro(f"hits{key}", str(hits("b3")))
+macro(f"autoDet{key}", f"{100 * hits('b3', 'auto') / n_b3_samples:.0f}\\%")
+macro(f"proven{key}", f"{100 * hits('b3', 'proven') / n_b3_samples:.0f}\\%")
+macro(f"provenHits{key}", str(hits("b3", "proven")))
+macro(f"both{key}", f"{100 * hits('b3', 'both') / n_b3_samples:.0f}\\%")
+macro(f"fa{key}", f"{100 * statistics.mean(per_seed('b3', 'fa', CLEANS)):.0f}\\%")
+macro(f"faProven{key}", str(sum(rec[(d, "b3", s)]["fa_proven"] for d in CLEANS for s in SEEDS)))
+macro(f"steps{key}", f"{b3_mean('steps'):.1f}")
+macro(f"inTok{key}", f"{b3_mean('input_tokens'):,.0f}")
+macro(f"cost{key}", f"\\${b3_cost:.4f}")
+macro(f"lat{key}", f"{b3_mean('latency_s'):.0f}")
+macro(f"n{key}", str(b3_n))
+macro(f"totalCost{key}", f"\\${b3_meta['spend_after_usd'] - b3_meta['spend_before_usd']:.2f}")
+macro(f"netCmds{key}", str(sum(1 for r in b3_rows if r["network_commands"])))
+macro(f"noTests{key}", str(sum(1 for r in b3_rows if cases[r["case_id"]]["kind"] == "defect" and not r["n_tests"])))
+macro(f"allSeeds{key}", str(sum(all(rec[(d, "b3", s)]["hand"] for s in SEEDS) for d in DEFECTS)))
+
+# ---- LocAgent: does a code graph reach the evidence? (evaluation/locagent_reach.py) --------
+reach = json.loads((run / "locagent_reach.json").read_text())
+with_ev = {d: c for d, c in reach["cases"].items() if c["evidence_spans"] and CTX[d] != "local"}
+macro("graphReach", str(sum(all(c["graph_evidence_reached"]) for c in with_ev.values())))
+macro("graphReachAny", str(sum(any(c["graph_evidence_reached"]) for c in with_ev.values())))
+macro("boneReach", str(sum(c["configs"].get("b1", "0/1").split("/")[0] == c["configs"].get("b1", "0/1").split("/")[1] for c in with_ev.values())))
+macro("nNonlocal", str(len(with_ev)))
+macro("graphSeeds", str(reach["seeds"]))
+macro("graphHops", str(reach["hops"]))
+macro("graphLinesMin", str(min(c["graph_lines"][0] for c in with_ev.values())))
+macro("graphLinesMax", str(max(c["graph_lines"][1] for c in with_ev.values())))
 
 lines = [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in sorted(macros.items())]
 (out_dir / "numbers.tex").write_text("% Generated by make_tables.py; do not edit.\n" + "\n".join(lines) + "\n")
-print(f"wrote tables/main.tex, tables/cases_described.tex, tables/rq3.tex, tables/fig_detection.tex and numbers.tex ({len(macros)} macros)")
+print(f"wrote tables/main.tex, tables/cases_described.tex, tables/rq3.tex, tables/b3.tex, tables/fig_detection.tex and numbers.tex ({len(macros)} macros)")

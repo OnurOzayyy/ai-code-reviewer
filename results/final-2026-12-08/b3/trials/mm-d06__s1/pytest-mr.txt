@@ -1,0 +1,19 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_missing_attribute_without_dump_default_is_omitted ____________
+
+    def test_missing_attribute_without_dump_default_is_omitted():
+        class ExampleSchema(Schema):
+            value = fields.String()
+    
+>       assert ExampleSchema().dump({}) == {}
+E       AssertionError: assert {'value': '<m...low.missing>'} == {}
+E         
+E         Left contains 1 more item:
+E         {'value': '<marshmallow.missing>'}
+E         Use -v to get more diff
+
+test_review.py:8: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_missing_attribute_without_dump_default_is_omitted
+1 failed in 0.18s

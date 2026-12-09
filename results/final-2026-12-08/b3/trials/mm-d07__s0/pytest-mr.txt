@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_indexed_field_error_keeps_index_as_outer_key _______________
+
+    def test_indexed_field_error_keeps_index_as_outer_key():
+        store = ErrorStore()
+        store.store_error(["bad"], field_name="name", index=2)
+>       assert store.errors == {2: {"name": ["bad"]}}
+E       AssertionError: assert {'name': {2: ['bad']}} == {2: {'name': ['bad']}}
+E         
+E         Left contains 1 more item:
+E         {'name': {2: ['bad']}}
+E         Right contains 1 more item:
+E         {2: {'name': ['bad']}}
+E         Use -v to get more diff
+
+test_review.py:7: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_indexed_field_error_keeps_index_as_outer_key - As...
+1 failed in 0.07s

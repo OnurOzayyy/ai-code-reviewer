@@ -1,0 +1,39 @@
+$ cd /app && sed -n '275,370p' src/marshmallow/validate.py && git diff HEAD~1 HEAD -- src/marshmallow/validate.py && git status --short
+
+$ cd /app && mkdir -p review && cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import ValidationError, validate
+
+
+class ChangingRange(validate.Range):
+    @property
+    def message_gte(self):
+        self.reads = getattr(self, "reads", 0) + 1
+        return f"gte-{self.reads}"
+
+
+def test_range_preserves_subclass_message_property_evaluation():
+    validator = ChangingRange(min=2, max=4)
+
+    with pytest.raises(ValidationError, match="Must be gte-2 2 and less than or equal to 4\\."):
+        validator(1)
+EOF
+PYTHONPATH=src python - <<'PY'
+from marshmallow import validate, ValidationError
+class ChangingRange(validate.Range):
+    @property
+    def message_gte(self):
+        self.reads = getattr(self, 'reads', 0) + 1
+        return f'gte-{self.reads}'
+v=ChangingRange(min=2,max=4)
+try: v(1)
+except ValidationError as e: print(str(e))
+PY
+nl -ba src/marshmallow/validate.py | sed -n '340,355p'
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; status=$?; echo "BASE_TEST_STATUS=$status"; PYTHONPATH=src pytest -q review/test_review.py; echo "MR_TEST_STATUS=$?"; cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/validate.py","line":347,"severity":"low","title":"Reuses a dynamically overridden comparison message instead of preserving per-message lookup","explanation":"For a Range subclass whose message_gte is a property with observable/changing output, the constructor previously read it once for message_min and again for message_all. It now evaluates it once and reuses the first value. For example, a subclass property returning successive values produces a validation error with 'gte-2' in the combined-bound message before this change, but 'gte-1' afterward. This changes supported subclass behavior.","evidence":"        min_op = self.message_gte if self.min_inclusive else self.message_gt\n        max_op = self.message_lte if self.max_inclusive else self.message_lt\n        self.message_min = self.message_min.format(min_op=min_op)\n        self.message_max = self.message_max.format(max_op=max_op)\n        self.message_all = self.message_all.format(min_op=min_op, max_op=max_op)","suggested_fix":"Preserve the original separate lookup for each formatted message, or explicitly constrain these message attributes to stable values as part of the API (the former avoids changing subclass behavior)."}]}
+EOF
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

@@ -1,0 +1,51 @@
+$ cd /app && grep -R "get_class\|class_registry.register\|from .*class_registry" -n src/marshmallow | head -100 && git status --short && nl -ba src/marshmallow/class_registry.py | sed -n '1,150p'
+
+$ cd /app && nl -ba src/marshmallow/fields.py | sed -n '575,625p'; git show HEAD~1:src/marshmallow/class_registry.py | nl -ba | sed -n '65,115p'; grep -R "module-qualified\|full.*path\|nested=.*\." -n . --exclude-dir=.git | head -60
+
+$ cd /app && sed -n '250,280p' docs/nesting.rst && sed -n '130,165p' src/marshmallow/schema.py && mkdir -p review && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+A=type('ThingSchema',(Schema,),{'__module__':'pkg.a','x':fields.Integer()})
+B=type('ThingSchema',(Schema,),{'__module__':'pkg.b','x':fields.String()})
+class Parent(Schema):
+    thing=fields.Nested('pkg.a.ThingSchema')
+try: print(Parent().fields['thing'].schema)
+except Exception as e: print(type(e).__name__,e)
+PY
+
+$ cd /app && PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow import Schema, fields
+A=type('ThingSchema',(Schema,),{'__module__':'pkg.a','x':fields.Integer()})
+B=type('ThingSchema',(Schema,),{'__module__':'pkg.b','x':fields.String()})
+class Parent(Schema):
+    thing=fields.Nested('pkg.a.ThingSchema')
+print(type(Parent().fields['thing'].schema).__name__)
+PY
+mkdir -p /app/review && cat > /app/review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, fields
+
+
+def test_nested_schema_can_be_selected_by_module_qualified_name():
+    first = type(
+        "ThingSchema",
+        (Schema,),
+        {"__module__": "pkg.first", "value": fields.Integer()},
+    )
+    type(
+        "ThingSchema",
+        (Schema,),
+        {"__module__": "pkg.second", "value": fields.String()},
+    )
+
+    class ParentSchema(Schema):
+        thing = fields.Nested("pkg.first.ThingSchema")
+
+    assert isinstance(ParentSchema().fields["thing"].schema, first)
+EOF
+cat > /app/review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/class_registry.py","line":54,"severity":"medium","title":"Qualified schema names can no longer resolve nested schemas","explanation":"When two registered schemas share a class name, the documented way to select one is to pass its module-qualified name to fields.Nested (for example, \"pkg.first.ThingSchema\"). This change stops registering that key, so Nested raises RegistryError instead of resolving the requested schema. A concrete input is two Schema subclasses both named ThingSchema with modules pkg.first and pkg.second, followed by fields.Nested(\"pkg.first.ThingSchema\").","evidence":"    elif classname not in _registry:\n        _registry[classname] = [cls]","suggested_fix":"Keep qualified-path entries in the registry (or teach get_class to resolve a qualified path against registered classes), while retaining the class-name entries for ordinary lookups."}]}
+EOF
+cd /app && PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

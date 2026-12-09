@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_bytes_subclass_decode_result_is_coerced_to_text _____________
+
+    def test_bytes_subclass_decode_result_is_coerced_to_text():
+        class BytesWithNonTextDecode(bytes):
+            def decode(self, encoding="utf-8", errors="strict"):
+                return 123
+    
+        result = ensure_text_type(BytesWithNonTextDecode(b"ignored"))
+>       assert result == "123"
+E       AssertionError: assert 123 == '123'
+
+test_review.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_bytes_subclass_decode_result_is_coerced_to_text
+1 failed in 0.06s

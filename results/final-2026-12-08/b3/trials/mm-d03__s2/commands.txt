@@ -1,0 +1,54 @@
+$ cd /app && git status --short && nl -ba src/marshmallow/schema.py | sed -n '490,540p' && grep -R "valid_data" -n src/marshmallow | head -30 && mkdir -p review && git worktree add --detach /tmp/base HEAD~1 >/dev/null 2>&1 || true
+
+$ cd /app && PYTHONPATH=src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class Inner(Schema):
+    x=fields.Integer(required=True)
+class Outer(Schema):
+    child=fields.Nested(Inner)
+for d in [{'child': {'x':'bad'}}, {'child': {}}, {'child': {'x':'bad','z':1}}]:
+ try: print(d, Outer().load(d))
+ except ValidationError as e: print(d, 'valid_data=',repr(e.valid_data),'messages=',e.messages)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class Inner(Schema):
+    x=fields.Integer(required=True)
+class Outer(Schema):
+    child=fields.Nested(Inner)
+for d in [{'child': {'x':'bad'}}, {'child': {}}, {'child': {'x':'bad','z':1}}]:
+ try: print(d, Outer().load(d))
+ except ValidationError as e: print(d, 'valid_data=',repr(e.valid_data),'messages=',e.messages)
+PY
+
+$ cd /app && cat > review/test_review.py <<'PY'
+import pytest
+from marshmallow import Schema, ValidationError, fields
+
+
+class InnerSchema(Schema):
+    value = fields.Integer(required=True)
+
+
+class OuterSchema(Schema):
+    child = fields.Nested(InnerSchema)
+
+
+def test_nested_error_with_empty_valid_data_is_omitted():
+    with pytest.raises(ValidationError) as exc_info:
+        OuterSchema().load({"child": {"value": "not-an-integer"}})
+
+    # The nested schema has no successfully deserialized fields. Preserve the
+    # historical omission of that empty nested result from parent valid_data.
+    assert exc_info.value.valid_data == {}
+PY
+cat > review/findings.json <<'JSON'
+{"findings": [
+  {"file": "src/marshmallow/schema.py", "line": 527, "severity": "medium", "title": "Empty nested valid_data is no longer treated as missing", "explanation": "When a nested schema has no successfully deserialized fields, its ValidationError carries empty valid_data. For example, loading {'child': {'value': 'not-an-integer'}} with a nested schema containing a required Integer field previously produced parent ValidationError.valid_data == {}, but now produces {'child': {'value': None}}. Returning the empty dictionary directly changes the established partial-valid-data result by including a failed nested field.", "evidence": "            return error.valid_data", "suggested_fix": "Retain the falsy fallback (`return error.valid_data or missing`) or use an explicit emptiness check that preserves the prior behavior."}
+]}
+JSON
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=src pytest -q review/test_review.py; new=$?; echo old_status=$old new_status=$new
+
+$ cd /app && cat review/findings.json && echo '---' && ls -l review/test_review.py && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

@@ -1,0 +1,17 @@
+{
+  "case_id": "mm-d08",
+  "kind": "defect",
+  "findings_file": true,
+  "forbidden": [],
+  "base": {
+    "test_review::test_get_value_falls_back_to_sequence_attributes": "passed"
+  },
+  "mr": {
+    "test_review::test_get_value_falls_back_to_sequence_attributes": "failed"
+  },
+  "mr_collection_error": false,
+  "demonstrating": [
+    "test_review::test_get_value_falls_back_to_sequence_attributes"
+  ],
+  "reward": 1.0
+}

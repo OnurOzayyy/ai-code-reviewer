@@ -1,0 +1,19 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_field_without_valid_data_is_omitted_from_partial_valid_data _______
+
+    def test_field_without_valid_data_is_omitted_from_partial_valid_data():
+        with pytest.raises(ValidationError) as exc:
+            ExampleSchema().load({"x": "v"})
+    
+>       assert exc.value.valid_data == {}
+E       AssertionError: assert {'x': None} == {}
+E         
+E         Left contains 1 more item:
+E         {'x': None}
+E         Use -v to get more diff
+
+test_review.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_field_without_valid_data_is_omitted_from_partial_valid_data
+1 failed in 0.05s

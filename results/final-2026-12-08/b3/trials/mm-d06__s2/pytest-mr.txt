@@ -1,0 +1,38 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________ test_missing_integer_attribute_is_omitted ___________________
+
+    def test_missing_integer_attribute_is_omitted():
+        # An absent field without a dump default is omitted, not serialized as a number.
+>       assert IntegerSchema().dump({}) == {}
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:11: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tests/versions/mr/marshmallow/schema.py:572: in dump
+    result = self._serialize(processed_obj, many=many)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tests/versions/mr/marshmallow/schema.py:541: in _serialize
+    value = field_obj.serialize(attr_name, obj, accessor=self.get_attribute)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tests/versions/mr/marshmallow/fields.py:338: in serialize
+    return self._serialize(value, attr, obj, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tests/versions/mr/marshmallow/fields.py:998: in _serialize
+    ret: _NumT = self._format_num(value)
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <fields.Integer(dump_default=<marshmallow.missing>, attribute=None, validate=None, required=False, load_only=False, du...be null.', 'validator_failed': 'Invalid value.', 'invalid': 'Not a valid integer.', 'too_large': 'Number too large.'})>
+value = <marshmallow.missing>
+
+    def _format_num(self, value) -> _NumT:
+        """Return the number value for value, given this field's `num_type`."""
+>       return self.num_type(value)  # type: ignore[call-arg]
+               ^^^^^^^^^^^^^^^^^^^^
+E       TypeError: int() argument must be a string, a bytes-like object or a real number, not '_Missing'
+
+/tests/versions/mr/marshmallow/fields.py:977: TypeError
+=========================== short test summary info ============================
+FAILED test_review.py::test_missing_integer_attribute_is_omitted - TypeError:...
+1 failed in 0.09s

@@ -1,0 +1,223 @@
+{
+  "hops": 2,
+  "seeds": 5,
+  "cases": {
+    "mm-d01": {
+      "context_needed": "cross_file",
+      "starts": [
+        "marshmallow/utils.py:is_collection"
+      ],
+      "evidence_spans": 2,
+      "graph_evidence_reached": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "graph_lines": [
+        645,
+        645
+      ],
+      "graph_entities": [
+        15,
+        15
+      ],
+      "configs": {
+        "b1": "3/3",
+        "b2": "2/3",
+        "b2-nomask": "2/3",
+        "b2-explore": "3/3"
+      }
+    },
+    "mm-d02": {
+      "context_needed": "same_file",
+      "starts": [
+        "marshmallow/class_registry.py:register"
+      ],
+      "evidence_spans": 2,
+      "graph_evidence_reached": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "graph_lines": [
+        48,
+        48
+      ],
+      "graph_entities": [
+        2,
+        2
+      ],
+      "configs": {
+        "b1": "3/3",
+        "b2": "3/3",
+        "b2-nomask": "2/3",
+        "b2-explore": "3/3"
+      }
+    },
+    "mm-d03": {
+      "context_needed": "same_file",
+      "starts": [
+        "marshmallow/schema.py:Schema._call_and_store"
+      ],
+      "evidence_spans": 1,
+      "graph_evidence_reached": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "graph_lines": [
+        404,
+        404
+      ],
+      "graph_entities": [
+        11,
+        11
+      ],
+      "configs": {
+        "b1": "3/3",
+        "b2": "0/3",
+        "b2-nomask": "0/3",
+        "b2-explore": "0/3"
+      }
+    },
+    "mm-d04": {
+      "context_needed": "local",
+      "starts": [
+        "marshmallow/validate.py:Range._below_min",
+        "marshmallow/validate.py:Range",
+        "marshmallow/validate.py:Range._above_max",
+        "marshmallow/validate.py:Range.__call__"
+      ],
+      "evidence_spans": 0,
+      "graph_evidence_reached": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "graph_lines": [
+        136,
+        136
+      ],
+      "graph_entities": [
+        16,
+        16
+      ],
+      "configs": {}
+    },
+    "mm-d05": {
+      "context_needed": "local",
+      "starts": [
+        "marshmallow/utils.py:from_timestamp"
+      ],
+      "evidence_spans": 0,
+      "graph_evidence_reached": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "graph_lines": [
+        18,
+        18
+      ],
+      "graph_entities": [
+        2,
+        2
+      ],
+      "configs": {}
+    },
+    "mm-d06": {
+      "context_needed": "cross_file",
+      "starts": [
+        "marshmallow/fields.py:Field.serialize"
+      ],
+      "evidence_spans": 2,
+      "graph_evidence_reached": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "graph_lines": [
+        224,
+        262
+      ],
+      "graph_entities": [
+        23,
+        25
+      ],
+      "configs": {
+        "b1": "3/3",
+        "b2": "0/3",
+        "b2-nomask": "0/3",
+        "b2-explore": "2/3"
+      }
+    },
+    "mm-d07": {
+      "context_needed": "cross_file",
+      "starts": [
+        "marshmallow/error_store.py:ErrorStore.store_error"
+      ],
+      "evidence_spans": 1,
+      "graph_evidence_reached": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "graph_lines": [
+        314,
+        314
+      ],
+      "graph_entities": [
+        8,
+        8
+      ],
+      "configs": {
+        "b1": "0/3",
+        "b2": "0/3",
+        "b2-nomask": "0/3",
+        "b2-explore": "0/3"
+      }
+    },
+    "mm-d08": {
+      "context_needed": "same_file",
+      "starts": [
+        "marshmallow/utils.py:_get_value_for_key"
+      ],
+      "evidence_spans": 1,
+      "graph_evidence_reached": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "graph_lines": [
+        62,
+        62
+      ],
+      "graph_entities": [
+        5,
+        5
+      ],
+      "configs": {
+        "b1": "3/3",
+        "b2": "2/3",
+        "b2-nomask": "2/3",
+        "b2-explore": "3/3"
+      }
+    }
+  }
+}

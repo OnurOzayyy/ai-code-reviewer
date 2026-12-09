@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Naive datetime subclasses can be reported as aware",
+    "explanation": "A datetime subclass can override utcoffset() to return a timedelta while retaining tzinfo=None. For example, an instance of class D(datetime.datetime) whose utcoffset returns timedelta(0) is naive by the existing awareness check, which requires tzinfo to be present, but this implementation returns True. This changes is_aware's result for valid datetime inputs.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo-is-not-None guard before calling utcoffset(), so an overridden method cannot make a datetime with no tzinfo appear aware."
+  }
+]}

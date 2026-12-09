@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Treats naive datetime subclasses as aware when utcoffset is overridden",
+    "explanation": "A datetime subclass can override utcoffset() independently of tzinfo. For example, a subclass with tzinfo=None whose utcoffset() returns datetime.timedelta(0) was classified as not aware before this change, but this implementation returns True. A datetime is only aware when it has tzinfo and a non-None offset, so this can cause callers to accept a naive datetime as timezone-aware.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo check and query the tzinfo object's utcoffset(datetime), e.g. return datetime.tzinfo is not None and datetime.tzinfo.utcoffset(datetime) is not None."
+  }
+]}

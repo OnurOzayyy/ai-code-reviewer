@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/fields.py",
+    "line": 338,
+    "severity": "medium",
+    "title": "Missing fields are included in serialized output",
+    "explanation": "When an attribute is absent and dump_default is not set, value remains the missing sentinel. For a normal String field, _serialize passes that sentinel through, so Schema.dump({}) now returns {'x': missing} instead of omitting x as it did before. This leaks the internal missing sentinel into output and changes the established omission behavior.",
+    "evidence": "        return self._serialize(value, attr, obj, **kwargs)",
+    "suggested_fix": "Preserve the missing-value early return in Field.serialize for the generic case, or otherwise ensure the schema omits a field when _serialize returns missing_."
+  }
+]}

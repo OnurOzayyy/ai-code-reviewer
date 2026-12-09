@@ -1,0 +1,67 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_nested_schema_can_be_selected_by_module_qualified_name __________
+
+classname = 'pkg.first.ThingSchema', all = False
+
+    def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | SchemaType:  # noqa: A002
+        """Retrieve a class from the registry.
+    
+        :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found
+            or if there are multiple entries for the given class name.
+        """
+        try:
+>           classes = _registry[classname]
+                      ^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'pkg.first.ThingSchema'
+
+/tests/versions/mr/marshmallow/class_registry.py:75: KeyError
+
+The above exception was the direct cause of the following exception:
+
+    def test_nested_schema_can_be_selected_by_module_qualified_name():
+        first = type(
+            "ThingSchema",
+            (Schema,),
+            {"__module__": "pkg.first", "value": fields.Integer()},
+        )
+        type(
+            "ThingSchema",
+            (Schema,),
+            {"__module__": "pkg.second", "value": fields.String()},
+        )
+    
+        class ParentSchema(Schema):
+            thing = fields.Nested("pkg.first.ThingSchema")
+    
+>       assert isinstance(ParentSchema().fields["thing"].schema, first)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:21: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tests/versions/mr/marshmallow/fields.py:605: in schema
+    schema_class = class_registry.get_class(nested, all=False)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+classname = 'pkg.first.ThingSchema', all = False
+
+    def get_class(classname: str, *, all: bool = False) -> list[SchemaType] | SchemaType:  # noqa: A002
+        """Retrieve a class from the registry.
+    
+        :raises: `marshmallow.exceptions.RegistryError` if the class cannot be found
+            or if there are multiple entries for the given class name.
+        """
+        try:
+            classes = _registry[classname]
+        except KeyError as error:
+>           raise RegistryError(
+                f"Class with name {classname!r} was not found. You may need "
+                "to import the class."
+            ) from error
+E           marshmallow.exceptions.RegistryError: Class with name 'pkg.first.ThingSchema' was not found. You may need to import the class.
+
+/tests/versions/mr/marshmallow/class_registry.py:77: RegistryError
+=========================== short test summary info ============================
+FAILED test_review.py::test_nested_schema_can_be_selected_by_module_qualified_name
+1 failed in 0.08s

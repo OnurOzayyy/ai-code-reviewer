@@ -1,0 +1,13 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_list_field_rejects_mapping_input _____________________
+
+    def test_list_field_rejects_mapping_input():
+>       with pytest.raises(ValidationError, match="Not a valid list"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+test_review.py:11: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_list_field_rejects_mapping_input - Failed: DID NO...
+1 failed in 0.06s

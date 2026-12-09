@@ -1,0 +1,50 @@
+$ cd /app && nl -ba src/marshmallow/utils.py | sed -n '105,145p' && rg '_get_value_for_key|get_value\(' src/marshmallow
+
+$ cd /app && sed -n '80,110p' src/marshmallow/utils.py && git -C /app show HEAD~1:src/marshmallow/utils.py | sed -n '121,130p' && ls -la /app/review 2>/dev/null || true
+
+$ cd /app && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow.utils import get_value
+x = get_value([], "append")
+assert x == [].append
+print('base passes')
+PY
+PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.utils import get_value
+try:
+    get_value([], "append")
+except TypeError as e:
+    print('new raises:', type(e).__name__)
+else:
+    raise AssertionError('expected new behavior to raise')
+PY
+nl -ba src/marshmallow/utils.py | sed -n '121,130p'
+
+$ cd /app && mkdir -p review && cat > review/test_review.py <<'PY'
+import pytest
+
+from marshmallow.utils import get_value
+
+
+def test_get_value_falls_back_to_sequence_attributes():
+    # Lists support item lookup, but a string key raises TypeError. The documented
+    # attribute fallback should still allow callers to retrieve list methods.
+    value = get_value([], "append")
+    assert callable(value)
+    assert value.__name__ == "append"
+PY
+cat > review/findings.json <<'JSON'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 127,
+    "severity": "medium",
+    "title": "TypeError from item lookup no longer falls back to attributes",
+    "explanation": "For an object with __getitem__ that rejects string keys with TypeError, get_value previously fell back to getattr as its documented contract specifies. For example, get_value([], \"append\") now raises TypeError rather than returning the list's append method. This breaks attribute access for sequence-like objects and other custom containers where item lookup rejects the requested key type.",
+    "evidence": "    except (KeyError, IndexError):",
+    "suggested_fix": "Preserve the attribute fallback for TypeError (for example, catch (KeyError, IndexError, TypeError)); if the goal is to expose bugs from custom __getitem__, distinguish built-in unsupported-key errors without breaking documented attribute fallback."
+  }
+]}
+JSON
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; echo "old_status=$old new_status=$new"; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

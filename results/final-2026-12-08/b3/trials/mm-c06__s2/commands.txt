@@ -1,0 +1,5 @@
+$ cd /app && sed -n '1,100p' src/marshmallow/utils.py && git status --short && git show HEAD~1:src/marshmallow/utils.py | sed -n '45,75p'
+
+$ cd /app && mkdir -p review && printf '{"findings": []}\n' > review/findings.json && test ! -e review/test_review.py && cat review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

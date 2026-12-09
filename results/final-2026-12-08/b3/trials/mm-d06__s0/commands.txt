@@ -1,0 +1,31 @@
+$ cd /app && git diff HEAD~1 HEAD -- src/marshmallow/fields.py && nl -ba src/marshmallow/fields.py | sed -n '300,380p' && grep -R "def _serialize" -n src/marshmallow/fields.py
+
+$ cd /app && nl -ba src/marshmallow/fields.py | sed -n '400,440p;590,635p;760,790p;890,945p' && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema):
+    x = fields.String()
+print(S().dump({}))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema):
+    x = fields.String()
+print(S().dump({}))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/fields.py","line":338,"severity":"medium","title":"Missing String fields are serialized as the missing sentinel text","explanation":"When an object lacks a field and no dump_default is configured, this now passes missing_ into the concrete serializer. String._serialize calls ensure_text_type for every non-None value, which turns the sentinel into the string '<marshmallow.missing>'; a dump that previously omitted the key now includes it with this unintended value.","evidence":"        return self._serialize(value, attr, obj, **kwargs)","suggested_fix":"Preserve the early return when value is missing_, or otherwise ensure that serializers do not serialize the missing_ sentinel as a value."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+from marshmallow import Schema, fields
+
+
+def test_missing_string_field_is_omitted_from_dump():
+    class Example(Schema):
+        value = fields.String()
+
+    assert Example().dump({}) == {}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; echo BASE_STATUS:$?; PYTHONPATH=/app/src pytest -q review/test_review.py; echo MR_STATUS:$?; nl -ba src/marshmallow/fields.py | sed -n '333,340p'
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

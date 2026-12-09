@@ -1,0 +1,40 @@
+$ cd /app && nl -ba src/marshmallow/validate.py | sed -n '355,395p'; git worktree add --detach /tmp/base HEAD~1 >/dev/null 2>&1 || true; PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.validate import Range
+for inclusive in (True, False):
+    r=Range(max=5, max_inclusive=inclusive)
+    for value in (5, 6):
+        try: r(value); result='accepted'
+        except Exception: result='rejected'
+        print(inclusive, value, result)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow.validate import Range
+for inclusive in (True, False):
+    r=Range(max=5, max_inclusive=inclusive)
+    for value in (5, 6):
+        try: r(value); result='accepted'
+        except Exception: result='rejected'
+        print(inclusive, value, result)
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [{"file": "src/marshmallow/validate.py", "line": 372, "severity": "medium", "title": "Maximum-bound inclusivity is reversed", "explanation": "For an inclusive maximum, a value equal to max is valid, but this comparison uses >= and raises ValidationError. Conversely, for an exclusive maximum, equality should be rejected, but the comparison uses > and accepts it. For example, Range(max=5, max_inclusive=True)(5) now fails, whereas it succeeded before this change.", "evidence": "        return value >= self.max if self.max_inclusive else value > self.max", "suggested_fix": "Use `value > self.max if self.max_inclusive else value >= self.max` to preserve the prior boundary behavior."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import ValidationError
+from marshmallow.validate import Range
+
+
+def test_inclusive_max_accepts_the_boundary():
+    assert Range(max=5, max_inclusive=True)(5) == 5
+
+
+def test_exclusive_max_rejects_the_boundary():
+    with pytest.raises(ValidationError):
+        Range(max=5, max_inclusive=False)(5)
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; echo "old=$old new=$new"; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

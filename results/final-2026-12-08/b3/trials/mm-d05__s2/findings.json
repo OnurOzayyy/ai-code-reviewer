@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 41,
+    "severity": "medium",
+    "title": "Boolean values are now accepted as timestamps",
+    "explanation": "Python converts bool to float (True to 1.0 and False to 0.0), so removing the explicit check causes from_timestamp(True/False) to return valid datetimes instead of raising ValueError. This changes the function's validation behavior and can silently treat booleans as POSIX timestamps.",
+    "evidence": "    value = float(value)",
+    "suggested_fix": "Restore the explicit True/False rejection before converting the value to float."
+  }
+]}

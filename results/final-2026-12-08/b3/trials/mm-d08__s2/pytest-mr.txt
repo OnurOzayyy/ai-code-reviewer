@@ -1,0 +1,32 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_get_value_falls_back_to_attributes_when_item_lookup_rejects_string_key __
+
+    def test_get_value_falls_back_to_attributes_when_item_lookup_rejects_string_key():
+        items = []
+    
+>       assert get_value(items, "append") == items.append
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tests/versions/mr/marshmallow/utils.py:110: in get_value
+    return _get_value_for_key(obj, key, default)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+obj = [], key = 'append', default = <marshmallow.missing>
+
+    def _get_value_for_key(obj, key, default):
+        if not hasattr(obj, "__getitem__"):
+            return getattr(obj, key, default)
+    
+        try:
+>           return obj[key]
+                   ^^^^^^^^
+E           TypeError: list indices must be integers or slices, not str
+
+/tests/versions/mr/marshmallow/utils.py:126: TypeError
+=========================== short test summary info ============================
+FAILED test_review.py::test_get_value_falls_back_to_attributes_when_item_lookup_rejects_string_key
+1 failed in 0.07s

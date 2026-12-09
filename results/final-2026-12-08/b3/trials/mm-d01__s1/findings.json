@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 30,
+    "severity": "medium",
+    "title": "List fields now accept mappings and deserialize their keys",
+    "explanation": "`is_collection` is also the input type check for `fields.List`. For example, loading `{'values': {'1': 2}}` into a schema with `values = fields.List(fields.Int())` previously raised a ValidationError stating the value was not a valid list, but now succeeds with `{'values': [1]}` because it iterates over the mapping's keys. This silently discards mapping values and changes validation behavior.",
+    "evidence": "    return is_iterable_but_not_string(obj)",
+    "suggested_fix": "Keep mappings excluded from the collection predicate used by list deserialization, or update the list-field validation to reject Mapping values while allowing mapping-aware callers to use the broader predicate."
+  }
+]}

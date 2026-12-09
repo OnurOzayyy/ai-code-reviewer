@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 30,
+    "severity": "medium",
+    "title": "Mapping inputs now bypass schema option validation",
+    "explanation": "Schema.__init__ uses is_collection to reject invalid only/exclude inputs. After this change, mappings pass that check, so inputs such as only={'a': 1} are silently accepted and treated as the key collection, whereas the prior behavior raises StringNotCollectionError. This breaks the existing validation contract for options typed as string sequences or sets.",
+    "evidence": "    return is_iterable_but_not_string(obj)",
+    "suggested_fix": "Keep mappings excluded from the collection predicate used for validating schema options, or update those option checks to explicitly reject Mapping values while allowing mappings in consumers that need iterable collections."
+  }
+]}

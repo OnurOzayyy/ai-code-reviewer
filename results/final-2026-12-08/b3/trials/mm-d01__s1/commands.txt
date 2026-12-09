@@ -1,0 +1,52 @@
+$ cd /app && rg 'is_collection' && nl -ba src/marshmallow/utils.py | sed -n '1,55p' && git status --short && git diff HEAD~1 HEAD --
+
+$ cd /app && rg -n -C 6 'is_collection' src/marshmallow/{schema.py,fields.py}
+
+$ cd /app && rg -n -C 7 'is_collection' src/marshmallow/schema.py src/marshmallow/fields.py
+
+$ cd /app && nl -ba src/marshmallow/fields.py | sed -n '775,795p'; git -C /app worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema):
+    xs = fields.List(fields.Int())
+for x in ({'1': 'bad'}, {'1': 2}):
+    try: print(x, S().load({'xs': x}))
+    except Exception as e: print(type(e).__name__, e)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema):
+    xs = fields.List(fields.Int())
+try: print(S().load({'xs': {'1': 2}}))
+except Exception as e: print(type(e).__name__, e)
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 30,
+    "severity": "medium",
+    "title": "List fields now accept mappings and deserialize their keys",
+    "explanation": "`is_collection` is also the input type check for `fields.List`. For example, loading `{'values': {'1': 2}}` into a schema with `values = fields.List(fields.Int())` previously raised a ValidationError stating the value was not a valid list, but now succeeds with `{'values': [1]}` because it iterates over the mapping's keys. This silently discards mapping values and changes validation behavior.",
+    "evidence": "    return is_iterable_but_not_string(obj)",
+    "suggested_fix": "Keep mappings excluded from the collection predicate used by list deserialization, or update the list-field validation to reject Mapping values while allowing mapping-aware callers to use the broader predicate."
+  }
+]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, ValidationError, fields
+
+
+class ListSchema(Schema):
+    values = fields.List(fields.Int())
+
+
+def test_list_field_rejects_mapping_input():
+    with pytest.raises(ValidationError, match="Not a valid list"):
+        ListSchema().load({"values": {"1": 2}})
+EOF
+PYTHONPATH=/app/src pytest -q review/test_review.py; PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; cat review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

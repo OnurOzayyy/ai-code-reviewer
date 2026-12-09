@@ -1,0 +1,37 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_inclusive_maximum_accepts_boundary ____________________
+
+    def test_inclusive_maximum_accepts_boundary():
+>       assert validate.Range(max=10, max_inclusive=True)(10) == 10
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test_review.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <Range(min=None, max=10, min_inclusive=True, max_inclusive=True, error=None)>
+value = 10
+
+    def __call__(self, value: _T) -> _T:
+        if self._below_min(value):
+            message = self.message_min if self.max is None else self.message_all
+            raise ValidationError(self._format_error(value, message))
+    
+        if self._above_max(value):
+            message = self.message_max if self.min is None else self.message_all
+>           raise ValidationError(self._format_error(value, message))
+E           marshmallow.exceptions.ValidationError: Must be less than or equal to 10.
+
+/tests/versions/mr/marshmallow/validate.py:381: ValidationError
+___________________ test_exclusive_maximum_rejects_boundary ____________________
+
+    def test_exclusive_maximum_rejects_boundary():
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+test_review.py:11: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_inclusive_maximum_accepts_boundary - marshmallow....
+FAILED test_review.py::test_exclusive_maximum_rejects_boundary - Failed: DID ...
+2 failed in 0.07s

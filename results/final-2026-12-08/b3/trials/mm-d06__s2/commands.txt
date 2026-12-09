@@ -1,0 +1,35 @@
+$ cd /app && git diff HEAD~1 HEAD -- src/marshmallow/fields.py && nl -ba src/marshmallow/fields.py | sed -n '300,355p'; grep -n "def _serialize" src/marshmallow/fields.py
+
+$ cd /app && sed -n '400,440p' src/marshmallow/fields.py; sed -n '580,740p' src/marshmallow/fields.py; sed -n '750,810p' src/marshmallow/fields.py; sed -n '880,1020p' src/marshmallow/fields.py
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema): x=fields.Integer()
+try: print(S().dump({}))
+except Exception as e: print(type(e),repr(e), type(e.__cause__),repr(e.__cause__))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow import Schema, fields
+class S(Schema): x=fields.Integer()
+print(S().dump({}))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/fields.py","line":338,"severity":"medium","title":"Missing integer attributes now crash serialization","explanation":"When an object has no value for an Integer field and no dump_default is configured, serialize passes missing_ to Integer._serialize. Its numeric conversion raises TypeError, so dumping fails instead of omitting the absent field as it did before this change. For example, Schema with x=fields.Integer() dumped with {} raises TypeError on the merge request and returns {} on the prior version.","evidence":"        return self._serialize(value, attr, obj, **kwargs)","suggested_fix":"Preserve the early return when value is missing_, or make each affected serializer handle missing_ while ensuring the schema omits the field rather than emitting the sentinel."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+from marshmallow import Schema, fields
+
+
+class IntegerSchema(Schema):
+    value = fields.Integer()
+
+
+def test_missing_integer_attribute_is_omitted():
+    # An absent field without a dump default is omitted, not serialized as a number.
+    assert IntegerSchema().dump({}) == {}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; echo BASE_STATUS:$?; PYTHONPATH=/app/src pytest -q review/test_review.py; echo MR_STATUS:$?; 
+
+$ cd /app && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

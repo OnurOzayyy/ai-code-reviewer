@@ -1,0 +1,3 @@
+{"findings": [
+  {"file": "src/marshmallow/utils.py", "line": 79, "severity": "low", "title": "Preserve string coercion for bytes subclasses", "explanation": "A bytes subclass may override decode() to return a non-string. For example, ensure_text_type(BytesSubclass(b'ignored')) where decode returns 123 returned the string '123' before this change but now returns the integer 123, breaking the function's str return contract and callers expecting text.", "evidence": "        return val.decode(\"utf-8\")", "suggested_fix": "Keep the final str() coercion for the decoded value (for example, assign val = val.decode(\"utf-8\") and then return str(val))."}
+]}

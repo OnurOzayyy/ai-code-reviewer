@@ -1,0 +1,11 @@
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Naive datetime subclasses can be misclassified as aware",
+    "explanation": "A valid datetime subclass can override utcoffset while retaining tzinfo=None. For example, a subclass whose utcoffset() returns timedelta(0) is naive by the datetime awareness contract (tzinfo is None), but this implementation returns True. The prior implementation returned False because it checked tzinfo before invoking its offset method.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo presence check and its offset check, e.g. return datetime.tzinfo is not None and datetime.utcoffset() is not None."
+  }
+]}

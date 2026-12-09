@@ -1,0 +1,27 @@
+$ cd /app && sed -n '1,180p' src/marshmallow/error_store.py && rg 'store_error\(' src/marshmallow && git status --short && git rev-parse --short HEAD && git rev-parse --short HEAD~1
+
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], 'name', index=2); print(s.errors)
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], 'name', index=2); print(s.errors)
+PY
+nl -ba src/marshmallow/error_store.py | sed -n '17,29p'
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings": [{"file": "src/marshmallow/error_store.py", "line": 24, "severity": "medium", "title": "Indexed field errors are nested under the field instead of the index", "explanation": "When store_error receives a field error with an index, for example store_error(['bad'], 'name', index=2), the previous implementation stores {2: {'name': ['bad']}}. Wrapping the index before the field-name check now produces {'name': {2: ['bad']}}. This changes the public validation error shape for indexed items and breaks callers expecting errors grouped by item index.", "evidence": "        if index is not None:\n            messages = {index: messages}\n        if field_name != SCHEMA or not isinstance(messages, dict):\n            messages = {field_name: messages}", "suggested_fix": "Preserve the previous wrapping order for field errors, or otherwise ensure indexed field errors retain the {index: {field_name: messages}} shape while handling schema errors as intended."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+from marshmallow.error_store import ErrorStore
+
+
+def test_indexed_field_errors_are_grouped_by_index():
+    store = ErrorStore()
+    store.store_error(["bad"], "name", index=2)
+    assert store.errors == {2: {"name": ["bad"]}}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; old=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; new=$?; echo "base_exit=$old mr_exit=$new"; cat review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

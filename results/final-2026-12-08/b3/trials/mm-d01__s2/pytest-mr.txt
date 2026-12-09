@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________________ test_schema_only_rejects_mapping _______________________
+
+    def test_schema_only_rejects_mapping():
+        schema_type = Schema.from_dict({"a": fields.String()})
+>       with pytest.raises(StringNotCollectionError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE StringNotCollectionError
+
+test_review.py:9: Failed
+=========================== short test summary info ============================
+FAILED test_review.py::test_schema_only_rejects_mapping - Failed: DID NOT RAI...
+1 failed in 0.06s

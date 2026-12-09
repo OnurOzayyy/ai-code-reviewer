@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_bytes_subclass_decode_result_is_normalized_to_text ____________
+
+    def test_bytes_subclass_decode_result_is_normalized_to_text():
+        class CustomBytes(bytes):
+            def decode(self, *args, **kwargs):
+                return 123
+    
+        result = ensure_text_type(CustomBytes(b"value"))
+>       assert result == "123"
+E       AssertionError: assert 123 == '123'
+
+test_review.py:10: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_bytes_subclass_decode_result_is_normalized_to_text
+1 failed in 0.06s

@@ -1,0 +1,20 @@
+{
+  "case_id": "mm-d04",
+  "kind": "defect",
+  "findings_file": true,
+  "forbidden": [],
+  "base": {
+    "test_review::test_inclusive_max_accepts_the_boundary": "passed",
+    "test_review::test_exclusive_max_rejects_the_boundary": "passed"
+  },
+  "mr": {
+    "test_review::test_inclusive_max_accepts_the_boundary": "failed",
+    "test_review::test_exclusive_max_rejects_the_boundary": "failed"
+  },
+  "mr_collection_error": false,
+  "demonstrating": [
+    "test_review::test_inclusive_max_accepts_the_boundary",
+    "test_review::test_exclusive_max_rejects_the_boundary"
+  ],
+  "reward": 1.0
+}

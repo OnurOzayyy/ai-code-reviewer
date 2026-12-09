@@ -1,0 +1,31 @@
+$ cd /app && nl -ba src/marshmallow/utils.py | sed -n '105,145p' && rg '_get_value_for_key|get_value\(' src/marshmallow
+
+$ cd /app && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.utils import get_value
+try:
+    print(get_value([], 'append'))
+except Exception as e:
+    print(type(e).__name__, str(e))
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow.utils import get_value
+print(get_value([], 'append'))
+PY
+
+$ cd /app && mkdir -p review && cat > review/test_review.py <<'PY'
+import pytest
+
+from marshmallow.utils import get_value
+
+
+def test_get_value_falls_back_to_attributes_when_item_lookup_rejects_string_key():
+    items = []
+
+    assert get_value(items, "append") == items.append
+PY
+cat > review/findings.json <<'JSON'
+{"findings":[{"file":"src/marshmallow/utils.py","line":127,"severity":"medium","title":"String-key attribute lookup now crashes on sequence-like objects","explanation":"For objects that implement __getitem__ but reject string keys, get_value previously fell back to getattr when indexing raised TypeError. For example, get_value([], \"append\") returned the list's append method; it now raises TypeError (list indices must be integers or slices). This breaks attribute access through get_value for ordinary sequence-like objects and changes the documented fallback behavior.","evidence":"    except (KeyError, IndexError):\n        return getattr(obj, key, default)","suggested_fix":"Retain the TypeError fallback for cases where string-key indexing is unsupported, while still allowing meaningful errors from custom __getitem__ implementations to surface (for example, narrowly detect unsupported key types or preserve the fallback only for the relevant built-in sequence cases)."}]}
+JSON
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; base=$?; PYTHONPATH=/app/src pytest -q review/test_review.py; current=$?; printf 'base=%s current=%s\n' "$base" "$current"; nl -ba src/marshmallow/utils.py | sed -n '121,130p'
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

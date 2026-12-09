@@ -1,0 +1,49 @@
+$ cd /app && nl -ba src/marshmallow/error_store.py && git status --short && git show HEAD~1:src/marshmallow/error_store.py
+
+$ cd /app && mkdir -p review && git -C /app worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], field_name='name', index=0); print('new', s.errors)
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow.error_store import ErrorStore
+s=ErrorStore(); s.store_error(['bad'], field_name='name', index=0); print('old', s.errors)
+PY
+
+$ cd /app && rg 'store_error\(' src/marshmallow -n && rg 'error_store|\.errors' src/marshmallow/schema.py -n
+
+$ cd /app && PYTHONPATH=/app/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class S(Schema): x=fields.Integer()
+for p in [{'x':'no'}]:
+ try:S(many=True).load([p])
+ except ValidationError as e: print(e.messages)
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow import Schema, fields, ValidationError
+class S(Schema): x=fields.Integer()
+try:S(many=True).load([{'x':'no'}])
+except ValidationError as e: print(e.messages)
+PY
+
+$ cd /app && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/error_store.py","line":22,"severity":"medium","title":"Indexed errors are nested under the field instead of the item index","explanation":"When storing a field error with an index (as Schema.load(many=True) does), this reorder wraps the field-keyed error dictionary in the index and then applies field_name wrapping outside it. For example, loading [{'x': 'no'}] with an integer field now returns {'x': {0: [...]}} rather than the established {0: {'x': [...]}} shape. This breaks callers that locate errors by collection index and changes the public ValidationError.messages result.","evidence":"        if index is not None:\n            messages = {index: messages}\n        if field_name != SCHEMA or not isinstance(messages, dict):\n            messages = {field_name: messages}","suggested_fix":"Keep the field-name wrapping before index wrapping, or otherwise ensure indexed field errors have the index as their outermost key."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+import pytest
+
+from marshmallow import Schema, ValidationError, fields
+
+
+class ItemSchema(Schema):
+    x = fields.Integer()
+
+
+def test_many_field_errors_are_keyed_by_item_index():
+    with pytest.raises(ValidationError) as exc:
+        ItemSchema(many=True).load([{"x": "not-an-integer"}])
+
+    assert exc.value.messages == {0: {"x": ["Not a valid integer."]}}
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; 
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

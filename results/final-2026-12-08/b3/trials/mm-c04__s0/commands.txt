@@ -1,0 +1,51 @@
+$ cd /app && git worktree add --detach /tmp/base HEAD~1 >/dev/null && PYTHONPATH=/app/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Weird(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Weird(2020,1,1)
+print(x.tzinfo, x.utcoffset(), is_aware(x))
+PY
+PYTHONPATH=/tmp/base/src python - <<'PY'
+import datetime as dt
+from marshmallow.utils import is_aware
+class Weird(dt.datetime):
+    def utcoffset(self):
+        return dt.timedelta(0)
+x = Weird(2020,1,1)
+print(x.tzinfo, x.utcoffset(), is_aware(x))
+PY
+nl -ba src/marshmallow/utils.py | sed -n '29,42p'; git status --short
+
+$ cd /app && mkdir -p review && cat > review/test_review.py <<'PY'
+import datetime as dt
+
+from marshmallow.utils import is_aware
+
+
+def test_naive_datetime_subclass_overriding_utcoffset_is_not_aware():
+    class NaiveSubclass(dt.datetime):
+        def utcoffset(self):
+            return dt.timedelta(0)
+
+    value = NaiveSubclass(2024, 1, 1)
+    assert value.tzinfo is None
+    assert is_aware(value) is False
+PY
+cat > review/findings.json <<'EOF'
+{"findings": [
+  {
+    "file": "src/marshmallow/utils.py",
+    "line": 35,
+    "severity": "medium",
+    "title": "Naive datetime subclasses can be misclassified as aware",
+    "explanation": "A valid datetime subclass can override utcoffset while retaining tzinfo=None. For example, a subclass whose utcoffset() returns timedelta(0) is naive by the datetime awareness contract (tzinfo is None), but this implementation returns True. The prior implementation returned False because it checked tzinfo before invoking its offset method.",
+    "evidence": "    return datetime.utcoffset() is not None",
+    "suggested_fix": "Retain the tzinfo presence check and its offset check, e.g. return datetime.tzinfo is not None and datetime.utcoffset() is not None."
+  }
+]}
+EOF
+PYTHONPATH=/tmp/base/src pytest -q review/test_review.py; PYTHONPATH=/app/src pytest -q review/test_review.py; echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

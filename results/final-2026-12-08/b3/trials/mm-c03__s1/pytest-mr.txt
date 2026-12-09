@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_range_preserves_subclass_message_property_evaluation ___________
+
+    def test_range_preserves_subclass_message_property_evaluation():
+        validator = ChangingRange(min=2, max=4)
+    
+>       with pytest.raises(ValidationError, match="Must be gte-2 2 and less than or equal to 4\\."):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'Must be gte-2 2 and less than or equal to 4\\.'
+E         Actual message: 'Must be gte-1 2 and less than or equal to 4.'
+
+test_review.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_range_preserves_subclass_message_property_evaluation
+1 failed in 0.10s

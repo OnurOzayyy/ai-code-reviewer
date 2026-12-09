@@ -1,0 +1,21 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_nested_error_with_empty_valid_data_is_omitted ______________
+
+    def test_nested_error_with_empty_valid_data_is_omitted():
+        with pytest.raises(ValidationError) as exc_info:
+            OuterSchema().load({"child": {"value": "not-an-integer"}})
+    
+        # The nested schema has no successfully deserialized fields. Preserve the
+        # historical omission of that empty nested result from parent valid_data.
+>       assert exc_info.value.valid_data == {}
+E       AssertionError: assert {'child': {'value': None}} == {}
+E         
+E         Left contains 1 more item:
+E         {'child': {'value': None}}
+E         Use -v to get more diff
+
+test_review.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_nested_error_with_empty_valid_data_is_omitted - A...
+1 failed in 0.09s

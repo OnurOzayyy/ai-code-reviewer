@@ -1,0 +1,42 @@
+$ cd /app && git status --short && nl -ba src/marshmallow/utils.py | sed -n '70,86p' && git worktree add --detach /tmp/marshmallow-base HEAD~1 >/dev/null 2>&1 || true
+PYTHONPATH=/app/src python - <<'PY'
+from marshmallow.utils import ensure_text_type
+class OddBytes(bytes):
+    def decode(self, *args, **kwargs):
+        return 123
+x = OddBytes(b'a')
+y = ensure_text_type(x)
+print(type(y), repr(y))
+PY
+PYTHONPATH=/tmp/marshmallow-base/src python - <<'PY'
+from marshmallow.utils import ensure_text_type
+class OddBytes(bytes):
+    def decode(self, *args, **kwargs):
+        return 123
+x = OddBytes(b'a')
+y = ensure_text_type(x)
+print(type(y), repr(y))
+PY
+
+$ cd /app && mkdir -p review && cat > review/findings.json <<'EOF'
+{"findings":[{"file":"src/marshmallow/utils.py","line":79,"severity":"low","title":"Bytes subclasses can make this return a non-string","explanation":"For a bytes subclass overriding decode to return a non-string (for example, 123), ensure_text_type now returns that value directly. Before this change, the result was passed through str(), so callers always received a string as promised by the function's return type. This input satisfies isinstance(val, bytes), and the changed behavior violates that contract.","evidence":"        return val.decode(\"utf-8\")","suggested_fix":"Preserve the string normalization for bytes subclasses, e.g. return str(val.decode(\"utf-8\")), or otherwise ensure the decoded result is a str."}]}
+EOF
+cat > review/test_review.py <<'EOF'
+from marshmallow.utils import ensure_text_type
+
+
+def test_bytes_subclass_decode_result_is_normalized_to_text():
+    class CustomBytes(bytes):
+        def decode(self, *args, **kwargs):
+            return 123
+
+    result = ensure_text_type(CustomBytes(b"value"))
+    assert result == "123"
+    assert isinstance(result, str)
+EOF
+PYTHONPATH=/tmp/marshmallow-base/src pytest -q review/test_review.py; base=$?
+PYTHONPATH=/app/src pytest -q review/test_review.py; current=$?
+printf 'base_status=%s current_status=%s\n' "$base" "$current"
+cat review/findings.json
+
+$ echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT

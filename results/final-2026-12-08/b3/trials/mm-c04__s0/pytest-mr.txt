@@ -1,0 +1,19 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_naive_datetime_subclass_overriding_utcoffset_is_not_aware ________
+
+    def test_naive_datetime_subclass_overriding_utcoffset_is_not_aware():
+        class NaiveSubclass(dt.datetime):
+            def utcoffset(self):
+                return dt.timedelta(0)
+    
+        value = NaiveSubclass(2024, 1, 1)
+        assert value.tzinfo is None
+>       assert is_aware(value) is False
+E       assert True is False
+E        +  where True = is_aware(NaiveSubclass(2024, 1, 1, 0, 0))
+
+test_review.py:13: AssertionError
+=========================== short test summary info ============================
+FAILED test_review.py::test_naive_datetime_subclass_overriding_utcoffset_is_not_aware
+1 failed in 0.06s
