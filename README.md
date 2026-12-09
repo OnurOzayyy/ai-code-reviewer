@@ -28,10 +28,10 @@ Needs [uv](https://docs.astral.sh/uv/) and git. There are no runtime dependencie
 cp .env.example .env              # then put your OpenRouter key in OPENROUTER_API_KEY
 uv run python -m unittest         # deterministic tests: no network, no model
 uv run python -m reviewer --case mm-d06 --config b1 --show-context
-uv run python -m reviewer --case mm-d01 --config b2 --show-context   # the agent: prints each tool call and its reason
+uv run python -m reviewer --case mm-d02 --config b2-explore --show-context   # the agent: prints each tool call and its reason
 ```
 
-The first command that needs a benchmark repository clones it into `workdir/` (marshmallow, pinned to tag 4.3.1). The review prints each finding with its citation check and, for a benchmark case, whether it hit the labeled defect. A B2 review costs about $0.001–0.002 on the default model.
+The first command that needs a benchmark repository clones it into `workdir/` (marshmallow, pinned to tag 4.3.1). The review prints each finding with its citation check and, for a benchmark case, whether it hit the labeled defect. A B2 review costs about $0.001–0.003 on the default model. Replies are sampled, so a live review can differ from the paper's run: plain `b2` often answers without any tool call (one of the paper's findings), while `b2-explore` always makes at least three. mm-d02 was caught in every sample of the final run; mm-d01, the hardest cross-file case, only once in 15.
 
 Review your own change: check out the repository with the change applied, save the diff, then
 
